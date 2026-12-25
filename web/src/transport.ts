@@ -1,0 +1,277 @@
+import {
+  App,
+  applyDocumentTheme,
+  applyHostStyleVariables,
+} from '@modelcontextprotocol/ext-apps';
+import { z } from 'zod';
+import type {
+  DiscoverResponse,
+  GetGraphRequest,
+  GetGraphResponse,
+  ListSessionsResponse,
+  Session,
+  Source,
+  StatusResponse,
+} from './types';
+
+export interface InitToolPayload {
+  sessions?: Session[];
+  selectedSessionId?: string;
+  source?: string;
+  query?: string;
+  revision?: number;
+  syncing?: boolean;
+  totalCount?: number;
+  runningCount?: number;
+  runningSubagentCount?: number;
+  firstRunningSessionId?: string;
+  hostSource?: Source;
+  syncAllAgents?: boolean;
+}
+
+export interface TransportCallbacks {
+  onToolInput?: (args: Record<string, unknown>) => void;
+  onToolResult?: (payload: InitToolPayload) => void;
+  onThemeChange?: (theme: 'light' | 'dark') => void;
+  onLocaleChange?: (locale: string) => void;
+}
+
+export interface TraceTransport {
+  mode: 'mcp-app' | 'http';
+  listSessions(params: {
+    source?: string;
+    query?: string;
+    limit?: number;
+  }): Promise<ListSessionsResponse>;
+  getGraph(params: GetGraphRequest): Promise<GetGraphResponse>;
+  refreshSync(): Promise<StatusResponse>;
+  discoverConversations(): Promise<DiscoverResponse>;
+  applySelectiveSync(
+    selectedIds: string[],
+    unselectedIds: string[],
+    manualOnly: boolean,
+  ): Promise<void>;
+  deleteSession(sessionId: string): Promise<void>;
+  setSyncAllAgents(enabled: boolean): Promise<StatusResponse>;
+  openFileInHost?: (absPath: string) => Promise<boolean>;
+  subscribeRevision?: (cb: (revision: number, syncing: boolean) => void) => () => void;
+}
+
+function toFileURI(rawPath: string): string {
+  const normalized = rawPath.replace(/\\/g, '/');
+  if (/^[a-zA-Z]:\//.test(normalized)) {
+    return `file:///${encodeURI(normalized)}`;
+  }
+  if (normalized.startsWith('/')) {
+    return `file://${encodeURI(normalized)}`;
+  }
+  return `file:///${encodeURI(normalized)}`;
+}
+
+function extractStructured<T>(result: unknown): T {
+  const obj = result as {
+    isError?: boolean;
+    structuredContent?: T;
+    content?: Array<{ type?: string; text?: string }>;
+  };
+  if (obj?.isError) {
+    const msg = obj.content?.find((c) => c.type === 'text')?.text ?? 'Tool call failed';
+    throw new Error(msg);
+  }
+  if (obj?.structuredContent !== undefined) {
+    return obj.structuredContent;
+  }
+  throw new Error('Missing structuredContent in MCP tool result');
+}
+
+function createMcpTransport(app: App): TraceTransport {
+  const callApp = async <T>(name: string, args: Record<string, unknown> = {}): Promise<T> => {
+    const res = await app.callServerTool({ name, arguments: args });
+    return extractStructured<T>(res);
+  };
+
+  return {
+    mode: 'mcp-app',
+    listSessions: (params) => callApp<ListSessionsResponse>('app_list_sessions', params),
+    getGraph: (params) =>
+      callApp<GetGraphResponse>('app_get_graph', params as unknown as Record<string, unknown>),
+    refreshSync: () => callApp<StatusResponse>('app_refresh_sync'),
+    discoverConversations: () => callApp<DiscoverResponse>('app_discover_conversations'),
+    async applySelectiveSync(selectedIds, unselectedIds, manualOnly) {
+      await callApp('app_apply_selective_sync', { selectedIds, unselectedIds, manualOnly });
+    },
+    async deleteSession(sessionId) {
+      await callApp('app_delete_session', { sessionId });
+    },
+    setSyncAllAgents: (enabled) =>
+      callApp<StatusResponse>('app_set_sync_all', { syncAllAgents: enabled }),
+    async openFileInHost(absPath: string): Promise<boolean> {
+      try {
+        const schema = z.object({ isError: z.boolean().optional() }).passthrough();
+        const req = {
+          method: 'com.google.antigravity/toggle-aux-pane',
+          params: { tabType: 'fileView', uri: toFileURI(absPath) },
+        };
+        const res = await app.request(req as Parameters<App['request']>[0], schema);
+        return !res?.isError;
+      } catch {
+        return false;
+      }
+    },
+    subscribeRevision(cb) {
+      let stopped = false;
+      let inFlight = false;
+      const timer = window.setInterval(async () => {
+        if (stopped || inFlight || document.visibilityState !== 'visible') return;
+        inFlight = true;
+        try {
+          const res = await callApp<ListSessionsResponse>('app_list_sessions', { limit: 1 });
+          if (!stopped && res) {
+            cb(res.revision, res.syncing);
+          }
+        } catch {
+          // Ignore transient poll errors
+        } finally {
+          inFlight = false;
+        }
+      }, 2500);
+      return () => {
+        stopped = true;
+        window.clearInterval(timer);
+      };
+    },
+  };
+}
+
+function createHttpTransport(): TraceTransport {
+  const fetchJSON = async <T>(url: string, init?: RequestInit): Promise<T> => {
+    const res = await fetch(url, init);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = (data as { error?: string })?.error ?? `HTTP ${res.status}`;
+      throw new Error(msg);
+    }
+    return data as T;
+  };
+
+  return {
+    mode: 'http',
+    listSessions(params) {
+      const qs = new URLSearchParams();
+      if (params.source) qs.set('source', params.source);
+      if (params.query) qs.set('query', params.query);
+      if (params.limit) qs.set('limit', String(params.limit));
+      return fetchJSON<ListSessionsResponse>(`/api/sessions?${qs.toString()}`);
+    },
+    getGraph(params) {
+      return fetchJSON<GetGraphResponse>('/api/graph', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(params),
+      });
+    },
+    refreshSync() {
+      return fetchJSON<StatusResponse>('/api/sync/refresh', { method: 'POST' });
+    },
+    discoverConversations() {
+      return fetchJSON<DiscoverResponse>('/api/sync/candidates');
+    },
+    async applySelectiveSync(selectedIds, unselectedIds, manualOnly) {
+      await fetchJSON('/api/sync/apply', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedIds, unselectedIds, manualOnly }),
+      });
+    },
+    async deleteSession(sessionId) {
+      await fetchJSON('/api/sessions/delete', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId }),
+      });
+    },
+    setSyncAllAgents(enabled) {
+      return fetchJSON<StatusResponse>('/api/settings/sync-all', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ syncAllAgents: enabled }),
+      });
+    },
+    subscribeRevision(cb) {
+      const es = new EventSource('/api/events');
+      es.onmessage = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.data) as { revision?: number; syncing?: boolean };
+          if (typeof parsed.revision === 'number') {
+            cb(parsed.revision, Boolean(parsed.syncing));
+          }
+        } catch {
+          // Ignore malformed keepalive
+        }
+      };
+      return () => es.close();
+    },
+  };
+}
+
+export async function initTransport(callbacks: TransportCallbacks): Promise<TraceTransport> {
+  const isIframe = (() => {
+    try {
+      return window.parent !== window;
+    } catch {
+      return true;
+    }
+  })();
+
+  if (!isIframe) {
+    return createHttpTransport();
+  }
+
+  const app = new App({ name: 'Agent Trace Viewer', version: '0.1.0' }, {});
+
+  app.ontoolinput = ({ arguments: args }) => {
+    if (args && typeof args === 'object') {
+      callbacks.onToolInput?.(args as Record<string, unknown>);
+    }
+  };
+  app.ontoolresult = (result) => {
+    const sc = (result as { structuredContent?: InitToolPayload })?.structuredContent;
+    if (sc) {
+      callbacks.onToolResult?.(sc);
+    }
+  };
+  app.onhostcontextchanged = (ctx) => {
+    if (ctx.theme) {
+      applyDocumentTheme(ctx.theme);
+      callbacks.onThemeChange?.(ctx.theme === 'light' ? 'light' : 'dark');
+    }
+    if (ctx.styles?.variables) {
+      applyHostStyleVariables(ctx.styles.variables);
+    }
+    if (ctx.locale) {
+      callbacks.onLocaleChange?.(ctx.locale);
+    }
+  };
+
+  try {
+    const timeout = new Promise<never>((_, reject) =>
+      window.setTimeout(() => reject(new Error('mcp connect timeout')), 2000),
+    );
+    await Promise.race([app.connect(), timeout]);
+
+    const ctx = app.getHostContext();
+    if (ctx?.theme) {
+      applyDocumentTheme(ctx.theme);
+      callbacks.onThemeChange?.(ctx.theme === 'light' ? 'light' : 'dark');
+    }
+    if (ctx?.styles?.variables) {
+      applyHostStyleVariables(ctx.styles.variables);
+    }
+    if (ctx?.locale) {
+      callbacks.onLocaleChange?.(ctx.locale);
+    }
+    return createMcpTransport(app);
+  } catch {
+    return createHttpTransport();
+  }
+}

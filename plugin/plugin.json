@@ -1,0 +1,12 @@
+{
+  "name": "agent-trace-viewer",
+  "displayName": "Agent Trace Viewer",
+  "version": "0.1.0",
+  "description": "Visualize local Antigravity, DeepSeek DSH, and Codex agent sessions as an interactive multi-level execution tree.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Open Agent Trace Viewer to inspect my recent agent sessions",
+    "List my recent local AI agent sessions and highlight any running or failed ones",
+    "Show the execution tree for my latest Antigravity or Codex conversation"
+  ]
+}

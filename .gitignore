@@ -1,0 +1,19 @@
+# Build binaries
+/bin/
+plugin/bin/*.exe
+plugin/bin/agent-trace-viewer
+
+# Built single-file web bundle (generated via scripts/build.ps1 or web/ npm run build)
+internal/webui/dist/
+
+# Frontend dependencies
+web/node_modules/
+web/.vite/
+
+# Runtime SQLite databases & OS artifacts
+*.db
+*.db-wal
+*.db-shm
+.DS_Store
+Thumbs.db
+.idea/

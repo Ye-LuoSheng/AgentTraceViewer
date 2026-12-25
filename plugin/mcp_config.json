@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "viewer": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/launcher.mjs",
+        "mcp",
+        "--host-source",
+        "ANTIGRAVITY",
+        "--data-dir",
+        "${PLUGIN_DATA}"
+      ]
+    }
+  }
+}

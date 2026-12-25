@@ -1,0 +1,304 @@
+export type Lang = 'zh' | 'en';
+
+export interface Messages {
+  title: string;
+  description: string;
+  searchPlaceholder: string;
+  filterAll: string;
+  filterAntigravity: string;
+  filterDeepSeekDSH: string;
+  filterCodex: string;
+  refresh: string;
+  toggleSidebar: string;
+  zoomIn: string;
+  zoomOut: string;
+  zoomReset: string;
+  fitGraph: string;
+  focusRoot: string;
+  expandAll: string;
+  collapseBranches: string;
+  orderNewestFirst: string;
+  orderOldestFirst: string;
+  fullscreen: string;
+  exitFullscreen: string;
+
+  statusRunning: string;
+  statusEnded: string;
+  statusSuccess: string;
+  statusFailed: string;
+
+  badgeSubagent: string;
+  closeDetail: string;
+
+  emptyTitle: string;
+  emptyDescription: string;
+  emptyAction: string;
+
+  totalSessions: (n: number) => string;
+  runningBadge: (n: number) => string;
+  runningWithSub: (n: number, sub: number) => string;
+  idleBadge: string;
+  treeStats: (turns: number, steps: number, shown: number, total: number) => string;
+  canvasHint: string;
+
+  detailTitle: string;
+  fieldKind: string;
+  fieldSource: string;
+  fieldStatus: string;
+  fieldTool: string;
+  fieldDuration: string;
+  fieldExitCode: string;
+  fieldTokens: string;
+  fieldCwd: string;
+  fieldPath: string;
+  fieldCommand: string;
+  fieldOutput: string;
+  copyCommand: string;
+  copyPath: string;
+  copyOutput: string;
+  copied: string;
+  noOutputPreview: string;
+  openInSidePane: string;
+
+  deleteSession: string;
+  selectSync: string;
+  syncModalTitle: string;
+  syncSearchHint: string;
+  syncSelectAll: string;
+  syncClearAll: string;
+  syncManualOnly: string;
+  syncApply: (n: number) => string;
+  syncCancel: string;
+  syncSelected: (sel: number, total: number) => string;
+  syncLoading: string;
+  syncEmpty: string;
+
+  modeMcp: string;
+  modeHttp: string;
+  toggleTheme: string;
+  kindSession: string;
+  kindTurn: string;
+  kindTool: string;
+  kindStepMore: string;
+  kindServerOp: string;
+  tokenBreakdown: (inp: string, out: string, cache: string) => string;
+  syncAllLabel: string;
+  syncAllTipOn: string;
+  syncAllTipOff: string;
+  hostOnlyBadge: (name: string) => string;
+}
+
+export const zhMessages: Messages = {
+  title: 'Agent 图谱',
+  description: '本机 Antigravity、DeepSeek DSH 与 Codex 会话的多层级执行树（根会话 → 轮次 → 工具步骤 → 子代理）。',
+  searchPlaceholder: '搜索对话标题、目录或会话 ID…',
+  filterAll: '全部',
+  filterAntigravity: 'Antigravity',
+  filterDeepSeekDSH: 'DeepSeek DSH',
+  filterCodex: 'Codex',
+  refresh: '立即同步',
+  toggleSidebar: '折叠/展开会话列表',
+  zoomIn: '放大画布',
+  zoomOut: '缩小画布',
+  zoomReset: '重置 100%',
+  fitGraph: '自适应全图',
+  focusRoot: '定位根会话',
+  expandAll: '展开全部',
+  collapseBranches: '智能折叠',
+  orderNewestFirst: '⇅ 最新在前',
+  orderOldestFirst: '⇅ 时间正序',
+  fullscreen: '画布全屏',
+  exitFullscreen: '退出全屏',
+
+  statusRunning: '运行中',
+  statusEnded: '已完结',
+  statusSuccess: '成功',
+  statusFailed: '失败',
+
+  badgeSubagent: '子代理',
+  closeDetail: '关闭节点详情',
+
+  emptyTitle: '暂未发现匹配的 Agent 会话',
+  emptyDescription: '在 Antigravity、DSH 或 Codex 中发起对话后，会话执行树将自动同步并在此处实时绘制。',
+  emptyAction: '立即扫描同步',
+
+  totalSessions: (n) => `共 ${n} 个会话`,
+  runningBadge: (n) => `${n} 个运行中`,
+  runningWithSub: (n, sub) => `${n} 个运行中（${sub} 子代理）`,
+  idleBadge: '0 个运行中',
+  treeStats: (turns, steps, shown, total) => `${turns} 轮对话 · ${steps} 个工具步骤 · 可见 ${shown}/${total} 节点`,
+  canvasHint: '滚轮上下滚动时间线 · Ctrl+滚轮缩放 · 左键拖拽平移 · 单击卡片查看详情 · 点击 +N 展开分支',
+
+  detailTitle: '节点详情',
+  fieldKind: '节点层级',
+  fieldSource: '数据来源',
+  fieldStatus: '执行状态',
+  fieldTool: '底层工具',
+  fieldDuration: '执行耗时',
+  fieldExitCode: '退出状态码',
+  fieldTokens: 'Token 用量',
+  fieldCwd: '工作目录',
+  fieldPath: '目标路径',
+  fieldCommand: '执行命令 / 原始参数',
+  fieldOutput: '输出预览 / 轮次摘要',
+  copyCommand: '复制命令',
+  copyPath: '复制路径',
+  copyOutput: '复制输出',
+  copied: '已复制',
+  noOutputPreview: '该节点未记录额外输出文本。',
+  openInSidePane: '在侧边栏打开',
+
+  deleteSession: '从图谱移除该会话（不删除本地源文件）',
+  selectSync: '选择同步对话',
+  syncModalTitle: '选择要同步展示的对话',
+  syncSearchHint: '搜索对话标题、目录或 ID…',
+  syncSelectAll: '全选当前',
+  syncClearAll: '清空当前',
+  syncManualOnly: '仅同步已选对话',
+  syncApply: (n) => `确认同步 (${n})`,
+  syncCancel: '取消',
+  syncSelected: (sel, total) => `已选 ${sel} / ${total} 个对话`,
+  syncLoading: '正在扫描本机 Antigravity / DSH / Codex 对话…',
+  syncEmpty: '没有匹配的本地对话记录。',
+
+  modeMcp: 'MCP App',
+  modeHttp: 'Web',
+  toggleTheme: '切换主题',
+  kindSession: '会话',
+  kindTurn: '轮次',
+  kindTool: '工具步骤',
+  kindStepMore: '折叠摘要',
+  kindServerOp: '服务端操作',
+  tokenBreakdown: (inp, out, cache) => `入 ${inp} / 出 ${out} / 缓存 ${cache}`,
+  syncAllLabel: '同步全部 Agent',
+  syncAllTipOn: '已开启：同步并展示本机全部 Agent 工具的对话',
+  syncAllTipOff: '已关闭：仅同步并展示当前宿主工具的对话图谱',
+  hostOnlyBadge: (name) => `仅 ${name}`,
+};
+
+export const enMessages: Messages = {
+  title: 'Agent Graph',
+  description: 'Multi-level execution tree for local Antigravity, DeepSeek DSH, and Codex sessions (Session → Turn → Tool → Subagent).',
+  searchPlaceholder: 'Search conversation title, directory or ID…',
+  filterAll: 'All',
+  filterAntigravity: 'Antigravity',
+  filterDeepSeekDSH: 'DeepSeek DSH',
+  filterCodex: 'Codex',
+  refresh: 'Sync now',
+  toggleSidebar: 'Toggle session list',
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  zoomReset: 'Reset 100%',
+  fitGraph: 'Fit graph',
+  focusRoot: 'Focus root',
+  expandAll: 'Expand all',
+  collapseBranches: 'Smart fold',
+  orderNewestFirst: '⇅ Newest first',
+  orderOldestFirst: '⇅ Chronological',
+  fullscreen: 'Fullscreen canvas',
+  exitFullscreen: 'Exit fullscreen',
+
+  statusRunning: 'Running',
+  statusEnded: 'Ended',
+  statusSuccess: 'Success',
+  statusFailed: 'Failed',
+
+  badgeSubagent: 'Subagent',
+  closeDetail: 'Close details',
+
+  emptyTitle: 'No matching Agent sessions yet',
+  emptyDescription: 'Start a conversation in Antigravity, DSH, or Codex to visualize its live multi-level execution tree here.',
+  emptyAction: 'Scan now',
+
+  totalSessions: (n) => `${n} sessions`,
+  runningBadge: (n) => `${n} active`,
+  runningWithSub: (n, sub) => `${n} active (${sub} sub)`,
+  idleBadge: '0 active',
+  treeStats: (turns, steps, shown, total) => `${turns} turns · ${steps} tool steps · ${shown}/${total} nodes shown`,
+  canvasHint: 'Scroll timeline · Ctrl+Scroll to zoom · Drag to pan · Click card for details · Click +N to expand',
+
+  detailTitle: 'Node Details',
+  fieldKind: 'Node Level',
+  fieldSource: 'Source',
+  fieldStatus: 'Status',
+  fieldTool: 'Tool',
+  fieldDuration: 'Duration',
+  fieldExitCode: 'Exit Code',
+  fieldTokens: 'Token Usage',
+  fieldCwd: 'Working Directory',
+  fieldPath: 'Target Path',
+  fieldCommand: 'Command / Arguments',
+  fieldOutput: 'Output Preview / Summary',
+  copyCommand: 'Copy command',
+  copyPath: 'Copy path',
+  copyOutput: 'Copy output',
+  copied: 'Copied',
+  noOutputPreview: 'No output preview recorded for this node.',
+  openInSidePane: 'Open in Side Pane',
+
+  deleteSession: 'Remove from graph (keeps local source files)',
+  selectSync: 'Select conversations',
+  syncModalTitle: 'Select conversations to sync',
+  syncSearchHint: 'Search title, directory, or ID…',
+  syncSelectAll: 'Select visible',
+  syncClearAll: 'Clear visible',
+  syncManualOnly: 'Sync selected only',
+  syncApply: (n) => `Apply sync (${n})`,
+  syncCancel: 'Cancel',
+  syncSelected: (sel, total) => `${sel} / ${total} selected`,
+  syncLoading: 'Scanning Antigravity / DSH / Codex conversations…',
+  syncEmpty: 'No matching local conversations found.',
+
+  modeMcp: 'MCP App',
+  modeHttp: 'Web',
+  toggleTheme: 'Toggle theme',
+  kindSession: 'Session',
+  kindTurn: 'Turn',
+  kindTool: 'Tool Step',
+  kindStepMore: 'Collapsed Group',
+  kindServerOp: 'Server Op',
+  tokenBreakdown: (inp, out, cache) => `in ${inp} / out ${out} / cache ${cache}`,
+  syncAllLabel: 'Sync all agents',
+  syncAllTipOn: 'Enabled: syncing & showing conversations from all local agents',
+  syncAllTipOff: 'Disabled: syncing & showing only the current host agent',
+  hostOnlyBadge: (name) => `${name} only`,
+};
+
+export function getMessages(lang: Lang): Messages {
+  return lang === 'zh' ? zhMessages : enMessages;
+}
+
+export function statusLabel(status: string, m: Messages): string {
+  switch (status) {
+    case 'RUNNING':
+      return m.statusRunning;
+    case 'ENDED':
+      return m.statusEnded;
+    case 'SUCCESS':
+      return m.statusSuccess;
+    case 'FAILED':
+    case 'FAILURE':
+    case 'ERROR':
+    case 'TIMEOUT':
+      return m.statusFailed;
+    default:
+      return status || m.statusEnded;
+  }
+}
+
+export function kindLabel(kind: string, m: Messages): string {
+  switch (kind) {
+    case 'SESSION':
+      return m.kindSession;
+    case 'TURN':
+      return m.kindTurn;
+    case 'TOOL':
+      return m.kindTool;
+    case 'STEP_MORE':
+      return m.kindStepMore;
+    case 'SERVER_OP':
+      return m.kindServerOp;
+    default:
+      return kind;
+  }
+}

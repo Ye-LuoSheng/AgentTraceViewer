@@ -1,0 +1,148 @@
+package main
+
+import (
+	"context"
+	"flag"
+	"fmt"
+	"log"
+	"net/http"
+	"os"
+	"os/exec"
+	"os/signal"
+	"runtime"
+	"strings"
+	"syscall"
+	"time"
+
+	"agent-trace-viewer/internal/agentgraph"
+	"agent-trace-viewer/internal/api"
+	"agent-trace-viewer/internal/mcpserver"
+	"agent-trace-viewer/internal/webui"
+)
+
+const appVersion = "0.1.0"
+
+func main() {
+	// Never pollute stdout when running as an MCP stdio server.
+	log.SetOutput(os.Stderr)
+
+	args := os.Args[1:]
+	cmd := "serve"
+	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
+		cmd = args[0]
+		args = args[1:]
+	}
+
+	switch cmd {
+	case "serve":
+		if err := runServe(args); err != nil {
+			log.Fatalf("agent-trace-viewer: %v", err)
+		}
+	case "mcp":
+		if err := runMCP(args); err != nil {
+			log.Fatalf("agent-trace-viewer mcp: %v", err)
+		}
+	case "version", "--version", "-v":
+		fmt.Println("agent-trace-viewer", appVersion)
+	default:
+		fmt.Fprintf(os.Stderr, "Usage: agent-trace-viewer [serve|mcp|version] [flags]\n")
+		os.Exit(2)
+	}
+}
+
+func runServe(args []string) error {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	addr := fs.String("addr", "127.0.0.1:18765", "HTTP listen address")
+	dataDir := fs.String("data-dir", "", "Directory storing agent-graph.db")
+	htmlPath := fs.String("html", "", "Optional override path to built index.html")
+	hostSource := fs.String("host-source", "", "Optional host agent source to scope default sync (e.g. ANTIGRAVITY)")
+	openBrowser := fs.Bool("open", false, "Open default browser after startup")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	dbPath := agentgraph.ResolveGraphDBPath(*dataDir)
+	hostSrc := agentgraph.Source(strings.ToUpper(strings.TrimSpace(*hostSource)))
+	engine := agentgraph.NewEngineWithHost(*dataDir, hostSrc)
+	if engine == nil {
+		return fmt.Errorf("failed to open agent graph database at %s", dbPath)
+	}
+	defer engine.Close()
+
+	svc := api.NewService(engine, dbPath)
+	handler := api.NewHandler(svc, func() string { return webui.LoadHTML(*htmlPath) })
+
+	srv := &http.Server{
+		Addr:              *addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	url := "http://" + *addr
+	if strings.HasPrefix(*addr, ":") {
+		url = "http://127.0.0.1" + *addr
+	}
+	log.Printf("Agent Trace Viewer listening at %s (db: %s)", url, dbPath)
+
+	if *openBrowser {
+		go func() {
+			time.Sleep(250 * time.Millisecond)
+			launchBrowser(url)
+		}()
+	}
+
+	errCh := make(chan error, 1)
+	go func() {
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			errCh <- err
+		}
+		close(errCh)
+	}()
+
+	sigCh := make(chan os.Signal, 1)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+
+	select {
+	case err := <-errCh:
+		return err
+	case <-sigCh:
+		log.Println("Shutting down...")
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(ctx)
+	}
+}
+
+func runMCP(args []string) error {
+	fs := flag.NewFlagSet("mcp", flag.ContinueOnError)
+	dataDir := fs.String("data-dir", "", "Directory storing agent-graph.db")
+	htmlPath := fs.String("html", "", "Optional override path to built index.html")
+	hostSource := fs.String("host-source", "", "Optional host agent source to scope default sync (e.g. ANTIGRAVITY)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+
+	dbPath := agentgraph.ResolveGraphDBPath(*dataDir)
+	hostSrc := agentgraph.Source(strings.ToUpper(strings.TrimSpace(*hostSource)))
+	engine := agentgraph.NewEngineWithHost(*dataDir, hostSrc)
+	if engine == nil {
+		return fmt.Errorf("failed to open agent graph database at %s", dbPath)
+	}
+	defer engine.Close()
+
+	svc := api.NewService(engine, dbPath)
+	return mcpserver.RunStdio(svc, func() string { return webui.LoadHTML(*htmlPath) })
+}
+
+func launchBrowser(targetURL string) {
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "windows":
+		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", targetURL)
+	case "darwin":
+		cmd = exec.Command("open", targetURL)
+	default:
+		cmd = exec.Command("xdg-open", targetURL)
+	}
+	_ = cmd.Start()
+}
