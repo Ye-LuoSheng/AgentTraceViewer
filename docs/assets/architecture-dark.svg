@@ -6,13 +6,6 @@
     <clipPath id="archClip">
       <rect width="1200" height="440" rx="16"/>
     </clipPath>
-    <filter id="dotGlow" x="-70%" y="-70%" width="240%" height="240%">
-      <feGaussianBlur stdDeviation="2.5" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
     <style>
       .sans { font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif; }
       .mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
@@ -28,15 +21,15 @@
     <rect width="1200" height="440" fill="url(#archDots)"/>
 
     <!-- Header -->
-    <text x="36" y="42" class="mono" font-size="11.5" font-weight="600" fill="#64748b" letter-spacing="0.8">LOCAL-FIRST ARCHITECTURE  ·  零云端上报  ·  全程本机处理</text>
+    <text x="36" y="42" class="sans" font-size="13" font-weight="600" fill="#94a3b8">数据流</text>
     <line x1="36" y1="56" x2="1164" y2="56" stroke="#1e293b" stroke-width="1"/>
 
     <!-- Stage labels -->
-    <text x="137" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">1. 本地 Agent 数据源</text>
-    <text x="392" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">2. 采集与布局引擎</text>
-    <text x="627" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">3. 本地持久化</text>
-    <text x="860" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">4. 双协议服务层</text>
-    <text x="1086" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">5. 单文件 UI</text>
+    <text x="137" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">本地日志</text>
+    <text x="392" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">采集</text>
+    <text x="627" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">存储</text>
+    <text x="860" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">服务</text>
+    <text x="1086" y="76" text-anchor="middle" class="sans" font-size="11" fill="#64748b">界面</text>
 
     <!-- Connectors (behind cards) -->
     <!-- Sources -> Collectors -->
@@ -44,39 +37,39 @@
     <path d="M 240 226 L 294 226" fill="none" stroke="#3b82f6" stroke-width="1.8" class="edge-flow"/>
     <path d="M 240 322 C 266 322 266 268 294 268" fill="none" stroke="#a855f7" stroke-width="1.8" class="edge-flow"/>
 
-    <circle r="3.4" fill="#2dd4bf" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#2dd4bf">
       <animateMotion dur="1.7s" repeatCount="indefinite" path="M 240 130 C 266 130 266 184 294 184"/>
     </circle>
-    <circle r="3.4" fill="#60a5fa" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#60a5fa">
       <animateMotion dur="1.5s" begin="0.3s" repeatCount="indefinite" path="M 240 226 L 294 226"/>
     </circle>
-    <circle r="3.4" fill="#c084fc" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#c084fc">
       <animateMotion dur="1.7s" begin="0.6s" repeatCount="indefinite" path="M 240 322 C 266 322 266 268 294 268"/>
     </circle>
 
     <!-- Collectors -> SQLite -->
     <path d="M 490 226 L 544 226" fill="none" stroke="#38bdf8" stroke-width="2" class="edge-flow"/>
-    <circle r="3.6" fill="#38bdf8" filter="url(#dotGlow)">
+    <circle r="3.6" fill="#38bdf8">
       <animateMotion dur="1.3s" repeatCount="indefinite" path="M 490 226 L 544 226"/>
     </circle>
 
     <!-- SQLite -> MCP / HTTP -->
     <path d="M 710 212 C 736 212 736 154 764 154" fill="none" stroke="#ec4899" stroke-width="1.8" class="edge-flow"/>
     <path d="M 710 240 C 736 240 736 296 764 296" fill="none" stroke="#f59e0b" stroke-width="1.8" class="edge-flow"/>
-    <circle r="3.4" fill="#f472b6" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#f472b6">
       <animateMotion dur="1.5s" repeatCount="indefinite" path="M 710 212 C 736 212 736 154 764 154"/>
     </circle>
-    <circle r="3.4" fill="#fbbf24" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#fbbf24">
       <animateMotion dur="1.5s" begin="0.4s" repeatCount="indefinite" path="M 710 240 C 736 240 736 296 764 296"/>
     </circle>
 
     <!-- MCP / HTTP -> React UI -->
     <path d="M 956 154 C 982 154 982 192 1008 192" fill="none" stroke="#ec4899" stroke-width="1.8" class="edge-flow"/>
     <path d="M 956 296 C 982 296 982 258 1008 258" fill="none" stroke="#f59e0b" stroke-width="1.8" class="edge-flow"/>
-    <circle r="3.4" fill="#f472b6" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#f472b6">
       <animateMotion dur="1.4s" begin="0.2s" repeatCount="indefinite" path="M 956 154 C 982 154 982 192 1008 192"/>
     </circle>
-    <circle r="3.4" fill="#fbbf24" filter="url(#dotGlow)">
+    <circle r="3.4" fill="#fbbf24">
       <animateMotion dur="1.4s" begin="0.6s" repeatCount="indefinite" path="M 956 296 C 982 296 982 258 1008 258"/>
     </circle>
 
@@ -187,7 +180,7 @@
       <circle cx="384" cy="6" r="4" fill="#f59e0b"/>
       <text x="394" y="10" class="sans" font-size="11.5" fill="#94a3b8">HTTP / SSE</text>
     </g>
-    <text x="1164" y="414" text-anchor="end" class="mono" font-size="11" fill="#64748b">无外部遥测 · 跨平台单二进制 · Windows / macOS / Linux</text>
+    <text x="1164" y="414" text-anchor="end" class="sans" font-size="11" fill="#64748b">数据只在本机处理</text>
 
     <rect x="0.75" y="0.75" width="1198.5" height="438.5" rx="15.5" fill="none" stroke="#1e293b" stroke-width="1.5"/>
   </g>

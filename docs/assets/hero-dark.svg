@@ -5,24 +5,11 @@
       <stop offset="55%" stop-color="#0f172a"/>
       <stop offset="100%" stop-color="#131c33"/>
     </linearGradient>
-    <linearGradient id="titleGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0%" stop-color="#2dd4bf"/>
-      <stop offset="52%" stop-color="#60a5fa"/>
-      <stop offset="100%" stop-color="#c084fc"/>
-    </linearGradient>
     <linearGradient id="shimmer" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#10b981" stop-opacity="0"/>
       <stop offset="50%" stop-color="#6ee7b7" stop-opacity="0.22"/>
       <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
     </linearGradient>
-    <radialGradient id="glowTeal" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#14b8a6" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#14b8a6" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glowIndigo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#6366f1" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#6366f1" stop-opacity="0"/>
-    </radialGradient>
     <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
       <circle cx="2" cy="2" r="1.1" fill="#94a3b8" fill-opacity="0.11"/>
     </pattern>
@@ -32,13 +19,6 @@
     <clipPath id="step1Clip">
       <rect x="926" y="62" width="222" height="72" rx="10"/>
     </clipPath>
-    <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
-      <feGaussianBlur stdDeviation="3" result="b"/>
-      <feMerge>
-        <feMergeNode in="b"/>
-        <feMergeNode in="SourceGraphic"/>
-      </feMerge>
-    </filter>
     <style>
       .sans { font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif; }
       .mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
@@ -71,16 +51,6 @@
     <rect width="1200" height="420" fill="url(#bg)"/>
     <rect width="1200" height="420" fill="url(#dots)"/>
 
-    <!-- Breathing ambient glows -->
-    <circle cx="240" cy="110" r="240" fill="url(#glowTeal)">
-      <animate attributeName="r" values="220;275;220" dur="6s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0.7;1;0.7" dur="6s" repeatCount="indefinite"/>
-    </circle>
-    <circle cx="960" cy="290" r="270" fill="url(#glowIndigo)">
-      <animate attributeName="r" values="250;310;250" dur="6s" repeatCount="indefinite"/>
-      <animate attributeName="opacity" values="0.75;1;0.75" dur="6s" repeatCount="indefinite"/>
-    </circle>
-
     <!-- Left column: Brand & pitch -->
     <g transform="translate(64, 62)">
       <!-- Logo badge -->
@@ -93,13 +63,11 @@
         <circle cx="19" cy="18" r="2.5" fill="#a855f7" fill-opacity="0.26" stroke="#a855f7"/>
       </g>
 
-      <!-- Version pill -->
-      <rect x="60" y="10" width="214" height="26" rx="13" fill="#1e293b" fill-opacity="0.75" stroke="#334155" stroke-width="1"/>
-      <circle cx="75" cy="23" r="3.5" fill="#10b981" class="blink-dot"/>
-      <text x="86" y="27" class="mono" font-size="11.5" fill="#cbd5e1">v0.1 · Local-First · MCP App</text>
+      <!-- Repo slug -->
+      <text x="60" y="28" class="mono" font-size="12" fill="#94a3b8">agent-trace-viewer</text>
     </g>
 
-    <text x="64" y="176" class="sans" font-size="50" font-weight="800" letter-spacing="-1" fill="url(#titleGrad)">Agent Trace Viewer</text>
+    <text x="64" y="176" class="sans" font-size="50" font-weight="800" letter-spacing="-1" fill="#f1f5f9">Agent Trace Viewer</text>
     <text x="64" y="220" class="sans" font-size="21" font-weight="500" fill="#e2e8f0">看见你的 AI Agent 每一步都在做什么</text>
     <text x="64" y="254" class="mono" font-size="13" fill="#94a3b8">Graph  ·  Timeline  ·  Stats  ·  Chat  ·  Live</text>
 
@@ -118,9 +86,7 @@
       <text x="321" y="20.5" class="sans" font-size="13" font-weight="600" fill="#e2e8f0">Codex</text>
     </g>
 
-    <text x="64" y="362" class="mono" font-size="11.5" fill="#64748b">Go 1.26 · React 19 · Single-file UI · Zero Telemetry</text>
-
-    <!-- Subtle divider glow -->
+    <!-- Subtle divider -->
     <line x1="600" y1="48" x2="600" y2="372" stroke="#334155" stroke-opacity="0.35" stroke-width="1" stroke-dasharray="3 6"/>
 
     <!-- Right column: Mini live execution graph -->
@@ -132,11 +98,11 @@
     <path d="M 872 181 C 899 181 899 266 926 266" fill="none" stroke="#334155" stroke-width="1.6"/>
 
     <!-- Data packet on spine -->
-    <circle r="3.5" fill="#60a5fa" filter="url(#softGlow)">
+    <circle r="3.5" fill="#60a5fa">
       <animateMotion dur="1.4s" repeatCount="indefinite" path="M 758 102 L 758 136"/>
     </circle>
     <!-- Data packet on active step edge -->
-    <circle r="4.2" fill="#34d399" filter="url(#softGlow)">
+    <circle r="4.2" fill="#34d399">
       <animateMotion dur="1.4s" repeatCount="indefinite" path="M 872 181 C 899 181 899 98 926 98"/>
     </circle>
     <circle r="2.6" fill="#6ee7b7" opacity="0.65">
@@ -217,13 +183,6 @@
       <text x="970" y="258.5" class="sans" font-size="12.5" font-weight="600" fill="#f1f5f9">读取 · auth.ts</text>
       <text x="940" y="281" class="mono" font-size="10.5" fill="#64748b">src/auth/auth.ts</text>
       <text x="1136" y="281" text-anchor="end" class="mono" font-size="10" fill="#94a3b8">0.6s</text>
-    </g>
-
-    <!-- Live sync pill -->
-    <g transform="translate(926, 326)">
-      <rect x="0" y="0" width="154" height="28" rx="14" fill="#0f172a" fill-opacity="0.9" stroke="#10b981" stroke-opacity="0.4" stroke-width="1"/>
-      <circle cx="16" cy="14" r="3.5" fill="#10b981" class="blink-dot"/>
-      <text x="27" y="18" class="mono" font-size="11" fill="#6ee7b7">SSE · 1s live sync</text>
     </g>
 
     <!-- Outer border -->

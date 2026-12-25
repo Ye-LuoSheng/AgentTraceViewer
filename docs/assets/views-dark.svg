@@ -236,7 +236,7 @@
 
       <!-- Right-side Turn Navigation Rail -->
       <rect x="246" y="58" width="14" height="220" rx="7" fill="#0b1020" stroke="#1e293b" stroke-width="0.9"/>
-      <rect x="249" y="64" width="8" height="24" rx="2" fill="#3b82f6" class="blink-dot"/>
+      <rect x="249" y="64" width="8" height="24" rx="2" fill="#3b82f6"/>
       <rect x="249" y="94" width="8" height="16" rx="2" fill="#334155"/>
       <rect x="249" y="116" width="8" height="36" rx="2" fill="#a855f7" fill-opacity="0.8"/>
       <rect x="249" y="158" width="8" height="18" rx="2" fill="#ef4444"/>

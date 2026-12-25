@@ -1,30 +1,20 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/hero-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/hero-light.svg" />
-  <img alt="Agent Trace Viewer" src="./docs/assets/hero-dark.svg" width="100%" />
-</picture>
+<img alt="Agent Trace Viewer" src="./docs/assets/hero-light.svg" width="100%" />
+
+<details>
+  <summary>深色</summary>
+  <br />
+  <img alt="Agent Trace Viewer (dark)" src="./docs/assets/hero-dark.svg" width="100%" />
+</details>
 
 <br />
 
-**纯本地、零遥测的 AI Agent 执行轨迹可视化工具与 MCP App 插件**
-
-将 Antigravity、DeepSeek DSH 与 Codex 的本地会话日志实时还原为交互式执行树、瀑布时间线、Token 统计看板与对话流。
-
-<br />
+在本机读取 Antigravity、DeepSeek DSH 和 Codex 的会话日志，把 Agent 每一轮调用了哪些工具、花了多久、用了多少 Token 画成图。
 
 <p>
   <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" />
-  <img alt="Vite" src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" />
-  <img alt="MCP App" src="https://img.shields.io/badge/MCP_App-stdio-EC4899?style=flat-square" />
-</p>
-<p>
-  <img alt="Antigravity" src="https://img.shields.io/badge/Antigravity-Native_Sidebar-14B8A6?style=flat-square" />
-  <img alt="DeepSeek DSH" src="https://img.shields.io/badge/DeepSeek_DSH-Cordis_Plugin-3B82F6?style=flat-square" />
-  <img alt="Codex" src="https://img.shields.io/badge/Codex-Collector_%2B_MCP-A855F7?style=flat-square" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" />
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
@@ -32,333 +22,252 @@
 </p>
 
 <p>
-  <a href="#-特性">特性</a> ·
-  <a href="#-演示">演示</a> ·
-  <a href="#-快速开始">快速开始</a> ·
-  <a href="#-安装">安装</a> ·
-  <a href="#-架构">架构</a> ·
-  <a href="#-常见问题">常见问题</a> ·
-  <a href="./README.en.md"><strong>English</strong></a>
+  <a href="#为什么写这个">介绍</a> ·
+  <a href="#截图">截图</a> ·
+  <a href="#安装">安装</a> ·
+  <a href="#使用">使用</a> ·
+  <a href="./README.en.md">English</a>
 </p>
 
 </div>
 
----
+## 为什么写这个
 
-## ✨ 特性
+Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到底读了哪些文件、执行了什么命令、在哪一步卡住或报错。写了这个工具，直接读本机日志，把整个执行过程摊开来看。
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>🌳 交互式执行图谱</strong><br />
-      屏幕空间整数坐标渲染与半像素对齐正交连线，彻底告别模糊缩放；支持 <code>≥90% / 60–90% / &lt;60%</code> 三档语义 LOD、右下角小地图与节点搜索高亮。
-    </td>
-    <td width="50%" valign="top">
-      <strong>⚡ 实时数据流动效</strong><br />
-      运行中的轮次与步骤自动切换流动虚线、按工具类型着色的光点数据包、呼吸边框、扫光效果与前端逐秒计时，支持「跟随镜头」与自适应 1s 同步。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>📊 四视图一体化</strong><br />
-      同一份数据自由切换 <strong>图谱（Graph）</strong>、<strong>时间线（Timeline）</strong>、<strong>统计（Stats）</strong> 与 <strong>对话流（Chat）</strong>，覆盖结构排查、性能分析与复盘。
-    </td>
-    <td width="50%" valign="top">
-      <strong>⏱️ 瀑布时间线</strong><br />
-      类 DevTools Network 瀑布图，横轴直观看清每一步耗时、并行子代理窗口与失败节点（如 <code>exit 1</code>），运行中步骤条实时延长。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>💬 增强对话流与轮次导航</strong><br />
-      按「用户提问 → 工具步骤 → Agent 回复」还原完整对话，自动合并重复步骤、折叠内部流程工具，并在右侧配备按 Token/耗时缩放的轮次导航条。
-    </td>
-    <td width="50%" valign="top">
-      <strong>🌗 三态主题跟随</strong><br />
-      内置 <code>跟随宿主/系统</code>、<code>深色</code> 与 <code>浅色</code> 三档主题切换，实时响应系统 <code>prefers-color-scheme</code> 及 Antigravity / DSH 宿主主题变化。
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <strong>🎯 宿主隔离与同步开关</strong><br />
-      通过 <code>--host-source</code> 默认只展示当前宿主 Agent 会话；右上角一键开启「同步全部 Agent」，随时跨工具汇总查看所有本地对话。
-    </td>
-    <td width="50%" valign="top">
-      <strong>📦 单二进制零依赖部署</strong><br />
-      React 19 单文件 UI 通过 <code>go:embed</code> 打入单个 Go 可执行文件，使用纯 Go SQLite（<code>modernc.org/sqlite</code>），开箱即用、跨平台运行。
-    </td>
-  </tr>
-</table>
+## 功能
 
----
+- 图谱视图：按 会话 → 轮次 → 工具步骤 → 子代理 排列，支持缩放（按比例切换详略）、小地图、搜索和高亮。
+- 时间线：瀑布图展示每一步的耗时、并行关系和失败位置（比如 `exit 1`）。
+- 统计：查看每轮 Token 消耗、工具类型占比、总耗时和失败率。
+- 对话流：按 提问 → 工具步骤 → 回复 阅读，合并连续重复步骤，可折叠内部流程工具，右侧带轮次导航条。
+- 实时状态：运行中的会话会自动加快刷新，连线流动并标出当前步骤与耗时，支持镜头跟随。
+- 主题：支持浅色、深色和跟随宿主或系统。
+- 宿主隔离：默认只显示当前客户端的会话，右上角可以打开“同步全部 Agent”。
 
-## 🎬 演示
+## 截图
 
-### 实时执行图谱与数据流动效
+示意图，数据为虚构。
 
-> 以下为脱敏示例数据生成的动态演示图，展示实时连线流动、光点数据包、完成闪光、实时步骤详情与右下角小地图。
+### 图谱与实时动效
 
-<p align="center">
-  <img src="./docs/assets/live-demo.svg" alt="Agent Trace Viewer live graph demo" width="100%" />
-</p>
+<img alt="Live graph demo" src="./docs/assets/live-demo-light.svg" width="100%" />
 
-### 四大核心视图
+<details>
+  <summary>深色</summary>
+  <br />
+  <img alt="Live graph demo (dark)" src="./docs/assets/live-demo-dark.svg" width="100%" />
+</details>
 
-<p align="center">
-  <img src="./docs/assets/views.svg" alt="Agent Trace Viewer four views: Graph, Timeline, Stats, Chat" width="100%" />
-</p>
+### 四个视图
 
----
+<img alt="Four views" src="./docs/assets/views-light.svg" width="100%" />
 
-## 🧩 支持的客户端
+<details>
+  <summary>深色</summary>
+  <br />
+  <img alt="Four views (dark)" src="./docs/assets/views-dark.svg" width="100%" />
+</details>
 
-| 客户端 | 本地日志路径 | 采集与解析 | 原生侧边栏 4 视图画布 | MCP 工具 | 默认隔离行为 |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Antigravity** | `~/.gemini/antigravity` | ✅ | ✅ MCP App | ✅ stdio | 仅展示 Antigravity（可切全部） |
-| **DeepSeek DSH** | `~/.dsh` | ✅ | ✅ Cordis 插件 | — | 仅展示 DSH（可切全部） |
-| **Codex 桌面端** | `~/.codex` | ✅ | ❌ 不支持宿主侧边栏 UI | ✅ stdio | 可在 Web / 其他宿主中汇总查看 |
+## 支持的客户端
 
----
+| 客户端 | 日志位置 | 侧边栏界面 |
+| :--- | :--- | :--- |
+| Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
+| DeepSeek DSH | `~/.dsh` | 支持（插件） |
+| Codex | `~/.codex` | 不支持，可用浏览器打开 |
 
-## 🚀 快速开始
+## 安装
 
-### 前置要求
-
-- **Go** `1.26+`
-- **Node.js** `20+`（含 `npm`）
-
-### 克隆并构建
+需要 Go 1.26+ 和 Node.js 20+。
 
 ```bash
 git clone https://github.com/Ye-LuoSheng/AgentTraceViewer.git
 cd AgentTraceViewer
 ```
 
-**Windows（PowerShell）：**
+Windows（PowerShell）：
 
 ```powershell
 .\scripts\build.ps1
-.\bin\agent-trace-viewer.exe serve --open
 ```
 
-**macOS / Linux：**
+macOS / Linux：
 
 ```bash
-# 1. 构建单文件前端
 cd web && npm ci && npm run build && cd ..
-
-# 2. 编译 Go 二进制
 go build -trimpath -o ./bin/agent-trace-viewer ./cmd/agent-trace-viewer
-
-# 3. 启动本地 Web 服务并打开浏览器
-./bin/agent-trace-viewer serve --open
 ```
 
-> 仓库已配置 [GitHub Actions Release 工作流](./.github/workflows/release.yml)：推送 `v*` 标签后会自动交叉编译 Windows / macOS（arm64 & amd64）/ Linux 四端单文件二进制并发布到 GitHub Releases。
-
----
-
-## 📦 安装
+推送 `v*` tag 后，GitHub Actions 会自动编译 Windows / macOS / Linux 二进制并发布到 Release。
 
 <details>
-<summary><strong>1. Antigravity 原生插件（MCP App）</strong></summary>
+  <summary>Antigravity 插件（MCP App）</summary>
 
-<br />
+  <br />
 
-先完成构建，然后运行安装脚本将 `plugin/` 复制到 `%USERPROFILE%\.gemini\config\plugins\agent-trace-viewer\`：
+  ```powershell
+  .\scripts\install-antigravity-plugin.ps1
+  ```
 
-```powershell
-.\scripts\install-antigravity-plugin.ps1
-```
-
-安装完成后：
-- 通过侧边栏 `+` 菜单或左侧导航栏直接打开 **Agent Trace** 原生 4 视图画布。
-- 在对话中可直接让 Agent 调用 `open_trace_viewer` 或 `list_agent_sessions`。
-- 内部通过 `plugin/bin/launcher.mjs` 启动内置 Go 二进制，避免 `${PLUGIN_ROOT}` 路径展开兼容问题。
+  脚本会把 `plugin/` 复制到 `%USERPROFILE%\.gemini\config\plugins\agent-trace-viewer\`。安装后可以从侧边栏打开 Agent Trace，也可以在对话里调用 `open_trace_viewer` 或 `list_agent_sessions`。内部通过 `plugin/bin/launcher.mjs` 启动 Go 二进制，避免 `${PLUGIN_ROOT}` 展开兼容问题。
 
 </details>
 
 <details>
-<summary><strong>2. DeepSeek DSH 原生侧边栏插件</strong></summary>
+  <summary>DeepSeek DSH 插件</summary>
 
-<br />
+  <br />
 
-在仓库根目录执行（默认仅同步 DSH 会话，数据存放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配，不影响 Antigravity）：
+  在仓库根目录执行（默认只同步 DSH 会话，数据放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配）：
 
-```bash
-# Web profile（CLI 管理）
-dsh plugin --profile web add link:./dsh-plugin
-```
+  ```bash
+  # Web profile
+  dsh plugin --profile web add link:./dsh-plugin
+  ```
 
-> **DSH Desktop 客户端说明**：`desktop` profile 由 DSH Electron 应用独占管理，CLI 会拒绝直接修改。请在 DSH 桌面端的「插件」页面中添加本地路径 `link:<你的仓库目录>/dsh-plugin`。
-
-安装并重启 DSH 后，点击左侧栏的 **Agent 图谱** 即可打开完整 4 视图画布。
+  DSH Desktop 的 `desktop` profile 由 Electron 应用管理，CLI 会拒绝修改。请在桌面端的「插件」页面添加本地路径 `link:<你的仓库目录>/dsh-plugin`。重启 DSH 后，点左侧栏的「Agent 图谱」即可打开。
 
 </details>
 
 <details>
-<summary><strong>3. Codex（MCP stdio 工具 + 日志采集）</strong></summary>
+  <summary>Codex（MCP stdio）</summary>
 
-<br />
+  <br />
 
-Codex 会话数据会自动被本工具采集，可在 Web 版或 Antigravity / DSH 中查看。若希望在 Codex 内直接通过 MCP 查询会话列表，可在 Codex 的 `config.toml` 中添加：
+  Codex 会话会被自动采集，在浏览器或 Antigravity / DSH 中查看。想在 Codex 里用 MCP 查询会话，在 `config.toml` 加入：
 
-```toml
-[mcp_servers.agent_trace_viewer]
-command = "/path/to/agent-trace-viewer"
-args = ["mcp", "--host-source", "CODEX"]
-```
+  ```toml
+  [mcp_servers.agent_trace_viewer]
+  command = "/path/to/agent-trace-viewer"
+  args = ["mcp", "--host-source", "CODEX"]
+  ```
 
 </details>
 
 <details>
-<summary><strong>4. 独立浏览器模式（无需任何插件）</strong></summary>
+  <summary>独立浏览器模式</summary>
 
-<br />
+  <br />
 
-```bash
-./bin/agent-trace-viewer serve --addr 127.0.0.1:18765 --open
-```
+  ```bash
+  ./bin/agent-trace-viewer serve --addr 127.0.0.1:18765 --open
+  ```
 
-访问 `http://127.0.0.1:18765` 即可使用完整 4 视图与跨 Agent 会话汇总能力。
+  访问 `http://127.0.0.1:18765` 即可使用。
 
 </details>
 
----
+## 使用
 
-## ⚙️ CLI 参数
+命令格式：`agent-trace-viewer [serve|mcp|version] [flags]`
 
-入口命令：`agent-trace-viewer [serve|mcp|version] [flags]`
+| 参数 | 默认值 | 说明 |
+| :--- | :--- | :--- |
+| `--addr` | `127.0.0.1:18765` | HTTP 监听地址（`127.0.0.1:0` 自动分配端口） |
+| `--data-dir` | 系统配置目录 | `agent-graph.db` 存放目录 |
+| `--host-source` | 空（全部） | 默认只同步指定客户端：`ANTIGRAVITY` / `DEEPSEEK_DSH` / `CODEX` |
+| `--html` | 内嵌单文件 | 热加载外部 `index.html`（也可用 `AGENT_TRACE_VIEWER_HTML`） |
+| `--open` | `false` | 启动后自动打开浏览器 |
 
-| 子命令 | 参数 | 默认值 | 说明 |
-| :--- | :--- | :--- | :--- |
-| `serve` | `--addr` | `127.0.0.1:18765` | HTTP 监听地址（传 `127.0.0.1:0` 可自动分配端口） |
-| `serve` | `--data-dir` | 系统配置目录 | `agent-graph.db` 存储目录 |
-| `serve` | `--host-source` | 空（同步全部） | 限定默认宿主来源：`ANTIGRAVITY` / `DEEPSEEK_DSH` / `CODEX` |
-| `serve` | `--html` | 内嵌单文件 | 热加载外部 `index.html`（等价环境变量 `AGENT_TRACE_VIEWER_HTML`） |
-| `serve` | `--open` | `false` | 启动后自动打开默认浏览器 |
-| `mcp` | `--data-dir` | 系统配置目录 | 同上 |
-| `mcp` | `--host-source` | 空（同步全部） | 同上 |
-| `mcp` | `--html` | 内嵌单文件 | 同上 |
-| `version` | — | — | 打印版本号（支持 `--version` / `-v`） |
+`mcp` 子命令支持 `--data-dir`、`--host-source`、`--html`。
 
-**默认数据目录：**
-- **Windows**：`%APPDATA%\AgentTraceViewer\agent-graph.db`
-- **macOS**：`~/Library/Application Support/AgentTraceViewer/agent-graph.db`
-- **Linux**：`~/.config/AgentTraceViewer/agent-graph.db`
+默认数据目录：
+- Windows：`%APPDATA%\AgentTraceViewer\agent-graph.db`
+- macOS：`~/Library/Application Support/AgentTraceViewer/agent-graph.db`
+- Linux：`~/.config/AgentTraceViewer/agent-graph.db`
 
----
-
-## ⌨️ 快捷操作
+快捷键：
 
 | 操作 | 作用 |
 | :--- | :--- |
-| `J` / `K` | 切换上一轮 / 下一轮对话 |
-| `Enter` | 展开或聚焦当前选中节点详情 |
-| `Esc` | 关闭右侧详情面板或取消高亮 |
-| `Ctrl + 滚轮` | 以指针为中心缩放画布（三档 LOD 自动切换） |
-| 左键拖拽 | 平移画布（开启「跟随」时手动拖拽会自动暂停跟随） |
-| 跟随按钮 | 保持视野自动追踪当前正在执行的最新步骤 |
+| `J` / `K` | 切换上一轮 / 下一轮 |
+| `Enter` | 查看选中节点详情 |
+| `Esc` | 关闭详情或取消高亮 |
+| `Ctrl + 滚轮` | 缩放画布 |
+| 左键拖拽 | 平移画布（开启跟随时会自动暂停） |
+| 跟随按钮 | 自动定位到当前运行的步骤 |
 
----
+## 架构
 
-## 🏗️ 架构
+<img alt="Architecture" src="./docs/assets/architecture-light.svg" width="100%" />
 
-<p align="center">
-  <img src="./docs/assets/architecture.svg" alt="Agent Trace Viewer local-first architecture" width="100%" />
-</p>
-
-### 目录结构
+<details>
+  <summary>深色</summary>
+  <br />
+  <img alt="Architecture (dark)" src="./docs/assets/architecture-dark.svg" width="100%" />
+</details>
 
 ```text
 AgentTraceViewer/
-├── cmd/agent-trace-viewer/     # 统一 CLI 入口（serve / mcp / version）
+├── cmd/agent-trace-viewer/   # CLI 入口（serve / mcp / version）
 ├── internal/
-│   ├── agentgraph/             # 采集器（Antigravity / DSH / Codex）、SQLite 存储、语义翻译与树布局
-│   ├── api/                    # 共享业务层与 REST / SSE HTTP 服务
-│   ├── mcpserver/              # 纯 Go MCP JSON-RPC 2.0 stdio 服务与 MCP App 资源
-│   └── webui/                  # go:embed 单文件 HTML 加载器
-├── web/                        # React 19 + TypeScript + Vite Singlefile 前端
-├── plugin/                     # Antigravity MCP App 插件包（manifest / launcher / skill / logo）
-├── dsh-plugin/                 # DeepSeek DSH Cordis 侧边栏插件包
-├── scripts/                    # Windows 构建与 Antigravity 插件安装脚本
-├── docs/assets/                # README 动态 SVG 演示与架构图
-└── .github/workflows/          # GitHub Actions 跨平台 Release 构建
+│   ├── agentgraph/           # 采集器、SQLite 存储、语义翻译和布局
+│   ├── api/                  # REST / SSE 服务
+│   ├── mcpserver/            # MCP JSON-RPC 2.0 stdio 服务
+│   └── webui/                # go:embed 单文件 HTML
+├── web/                      # React 19 + TypeScript + Vite 前端
+├── plugin/                   # Antigravity 插件包
+├── dsh-plugin/               # DeepSeek DSH 插件包
+├── scripts/                  # 构建和安装脚本
+├── docs/assets/              # README SVG 图
+└── .github/workflows/        # Release 自动构建
 ```
 
----
+## 隐私
 
-## 🔒 数据与隐私
+只读取本地 Agent 日志，不修改或删除原文件。索引数据存在本机 SQLite（`agent-graph.db`）。不上传任何数据，HTTP 服务默认只监听 `127.0.0.1`。
 
-- **只读源日志**：采集器仅以只读方式扫描本地 Agent 日志目录，不会修改或删除任何原始会话文件。
-- **纯本地存储**：归一化后的轨迹索引仅保存在本机 `agent-graph.db` 中。
-- **零外部上报**：不包含任何埋点、统计分析或云端同步代码；HTTP 服务默认仅绑定回环地址 `127.0.0.1`。
-
----
-
-## ❓ 常见问题
+## 常见问题
 
 <details>
-<summary><strong>为什么 Codex 桌面端不支持原生侧边栏内嵌 4 视图画布？</strong></summary>
+  <summary>为什么 Codex 桌面端没有侧边栏画面？</summary>
 
-<br />
+  <br />
 
-原生侧边栏内嵌需要宿主客户端提供插件 UI 挂载点与 iframe 沙箱（如 Antigravity 的 `com.google.antigravity/ui.entrypoints` 或 DSH 的 Cordis UI 插槽）。目前 Codex 桌面端仅开放了 stdio MCP 协议与文本工具调用，因此支持日志采集和 MCP 查询，但不支持把完整交互画布直接嵌进其侧边栏；你可以在独立浏览器模式或 Antigravity / DSH 中查看 Codex 会话。
+  内嵌画布需要客户端提供插件 UI 插槽和网页容器（如 Antigravity 的 MCP App 或 DSH 的 Cordis 插槽）。Codex 桌面端目前只提供 stdio MCP 工具调用，所以只能采集日志和查数据，界面需要在浏览器或其他宿主里打开。
 
 </details>
 
 <details>
-<summary><strong>更新 Antigravity 插件后需要重启软件吗？</strong></summary>
+  <summary>更新 Antigravity 插件后要重启吗？</summary>
 
-<br />
+  <br />
 
-重新运行 `.\scripts\install-antigravity-plugin.ps1` 后，在 Antigravity 的 Plugins 页签重启 `agent-trace-viewer_viewer` MCP 服务即可加载新版本后端与单文件 UI。若仅调试前端，可设置环境变量 `AGENT_TRACE_VIEWER_HTML` 指向 `internal/webui/dist/index.html`，无需重启或重编译 Go 二进制。
+  重新运行 `.\scripts\install-antigravity-plugin.ps1` 后，在 Plugins 页签重启 `agent-trace-viewer_viewer` 服务即可。只改前端时，把 `AGENT_TRACE_VIEWER_HTML` 指向 `internal/webui/dist/index.html`，重新打开面板就能生效。
 
 </details>
 
 <details>
-<summary><strong>Windows 执行 <code>go build</code> 提示 <code>GOTMPDIR</code> 目录不存在怎么办？</strong></summary>
+  <summary>Windows 上 go build 报 GOTMPDIR 不存在怎么办？</summary>
 
-<br />
+  <br />
 
-部分 Windows 环境配置的自定义 `GOTMPDIR` 路径可能已失效，在当前 PowerShell 会话中临时指定即可：
+  在当前 PowerShell 窗口临时覆盖即可：
 
-```powershell
-$env:GOTMPDIR = $env:TEMP
-.\scripts\build.ps1
-```
+  ```powershell
+  $env:GOTMPDIR = $env:TEMP
+  .\scripts\build.ps1
+  ```
 
 </details>
 
----
+## 计划
 
-## 🗺️ Roadmap
+- [ ] 支持更多本地 Agent 日志（如 Claude Code、Cursor）
+- [ ] 会话对比和异常轮次导出（Markdown / JSON）
+- [ ] 时间线关键字筛选
 
-- [ ] 更多本地 Agent 采集器适配（如 Claude Code、Cursor 等）
-- [ ] 多会话对比与异常轮次快速导出（Markdown / JSON）
-- [ ] 时间线视图关键字过滤与关键路径高亮
-- [ ] 按模型自定义 Token 费用估算表
-
----
-
-## 🛠️ 开发
+## 开发
 
 ```bash
-# 终端 1：启动后端（默认监听 127.0.0.1:18765）
+# 后端
 ./bin/agent-trace-viewer serve --addr 127.0.0.1:18765
 
-# 终端 2：启动 Vite 开发服务器（自动代理 /api）
+# 前端（自动代理 /api）
 cd web && npm run dev
 ```
 
-调试 Antigravity MCP App 时，将环境变量 `AGENT_TRACE_VIEWER_HTML` 指向 `internal/webui/dist/index.html`，在 `web/` 执行 `npm run build` 后重新打开视图即可热更新前端。
-
 ---
 
-<div align="center">
-
-Made with ❤️ by <a href="https://github.com/Ye-LuoSheng">Ye-LuoSheng</a>
-
-如果这个项目帮到了你，欢迎点一个 ⭐ Star 支持！
-
-</div>
+作者：[Ye-LuoSheng](https://github.com/Ye-LuoSheng)。觉得有用可以点个 Star。
