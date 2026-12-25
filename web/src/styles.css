@@ -4,6 +4,7 @@
   --bg-tertiary: var(--color-background-tertiary, #1d2430);
   --bg-canvas: #0e1117;
   --grid-dot: rgba(148, 163, 184, 0.14);
+  --edge-muted: #334155;
   --card-bg: #151b26;
   --card-session-bg: #161d2a;
   --card-turn-bg: #141923;
@@ -31,6 +32,7 @@
   --bg-tertiary: var(--color-background-tertiary, #ebeff5);
   --bg-canvas: #f6f8fc;
   --grid-dot: rgba(71, 85, 105, 0.16);
+  --edge-muted: #cbd5e1;
   --card-bg: #ffffff;
   --card-session-bg: #ffffff;
   --card-turn-bg: #fafbfd;
@@ -53,6 +55,7 @@
   --bg-tertiary: #1d2430;
   --bg-canvas: #0e1117;
   --grid-dot: rgba(148, 163, 184, 0.14);
+  --edge-muted: #334155;
   --card-bg: #151b26;
   --card-session-bg: #161d2a;
   --card-turn-bg: #141923;
@@ -74,6 +77,7 @@
   --bg-tertiary: #ebeff5;
   --bg-canvas: #f6f8fc;
   --grid-dot: rgba(71, 85, 105, 0.16);
+  --edge-muted: #cbd5e1;
   --card-bg: #ffffff;
   --card-session-bg: #ffffff;
   --card-turn-bg: #fafbfd;
@@ -2262,10 +2266,19 @@ input {
 
 @keyframes edgeDashFlow {
   from {
-    stroke-dashoffset: 24;
+    stroke-dashoffset: 22;
   }
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+@keyframes liveDotBlink {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
   }
 }
 
@@ -2332,10 +2345,11 @@ input {
 }
 
 .edge-flow-dash {
-  animation: edgeDashFlow 0.85s linear infinite;
+  animation: edgeDashFlow 0.9s linear infinite;
 }
 
 .node-card.is-running {
+  border-width: 1.5px;
   border-color: var(--node-accent, #3b82f6);
   animation: cardBreathGlow 1.9s ease-in-out infinite;
 }
@@ -2370,10 +2384,22 @@ input {
 .node-pill.live {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--node-accent, #10b981) 32%, transparent);
   color: var(--node-accent, #10b981);
   background: color-mix(in srgb, var(--node-accent, #10b981) 14%, transparent);
   font-weight: 600;
+}
+
+.live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+  animation: liveDotBlink 1.3s ease-in-out infinite;
 }
 
 .minimap-running {
@@ -2417,6 +2443,7 @@ input {
 
 @media (prefers-reduced-motion: reduce) {
   .edge-flow-dash,
+  .live-dot,
   .node-card.is-running,
   .node-card.is-running::after,
   .node-card.node-enter,

@@ -84,31 +84,6 @@ function computeFitViewport(layout: GraphLayout, vw: number, vh: number) {
   return { panX, panY, zoom };
 }
 
-function edgeColor(
-  line: BusLine,
-  active: boolean,
-  dimmed: boolean,
-  zoom: number,
-): { color: string; width: number; opacity: number } {
-  let color = 'rgba(100, 116, 139, 0.45)';
-  let width = Math.max(1.2, 1.4 * zoom);
-  if (line.kind === 'SPINE') {
-    color = 'rgba(59, 130, 246, 0.62)';
-    width = Math.max(1.5, 1.8 * zoom);
-  } else if (line.kind === 'SPAWN') {
-    color = 'rgba(168, 85, 247, 0.85)';
-    width = Math.max(1.7, 2.0 * zoom);
-  } else if (line.kind === 'TURN') {
-    color = 'rgba(59, 130, 246, 0.68)';
-    width = Math.max(1.4, 1.6 * zoom);
-  }
-  if (active) {
-    color = line.kind === 'SPAWN' ? '#c084fc' : '#2563eb';
-    width = Math.max(2.0, 2.3 * zoom);
-  }
-  return { color, width: Math.min(width, 3.0), opacity: dimmed && !active ? 0.2 : 1 };
-}
-
 function snapCoord(v: number): number {
   return Math.round(v) + 0.5;
 }
@@ -195,14 +170,12 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     hasRunning,
     liveNodeIds,
     livePathSet,
-    liveParentSet,
     targetAccentById,
     latestRunningNodeId,
     runningStepNumByTurn,
   } = useMemo(() => {
     const runningIds = new Set<string>();
     const pathSet = new Set<string>();
-    const parentSet = new Set<string>();
     const accentById = new Map<string, string>();
     const parentById = new Map<string, string>();
     const stepByTurn = new Map<string, number>();
@@ -233,9 +206,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
       let guard = 0;
       while (cur && guard < 16) {
         pathSet.add(cur);
-        const parent = parentById.get(cur);
-        if (parent) parentSet.add(parent);
-        cur = parent;
+        cur = parentById.get(cur);
         guard++;
       }
     }
@@ -244,7 +215,6 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
       hasRunning: runningIds.size > 0,
       liveNodeIds: runningIds,
       livePathSet: pathSet,
-      liveParentSet: parentSet,
       targetAccentById: accentById,
       latestRunningNodeId: latestTool || latestTurn || '',
       runningStepNumByTurn: stepByTurn,
@@ -523,34 +493,247 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     };
   }, [viewport.panX, viewport.panY, z]);
 
-  const visibleLines = useMemo(() => {
-    if (!busLines.length) return [];
-    const out: Array<{
-      bl: BusLine;
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
+  const { visibleEdges, sourcePorts } = useMemo(() => {
+    if (!busLines.length || !nodes.length) {
+      return {
+        visibleEdges: [] as Array<{
+          idx: number;
+          bl: BusLine;
+          isSpine: boolean;
+          d: string;
+          sx: number;
+          sy: number;
+          tx: number;
+          ty: number;
+          approxLen: number;
+          flowColor: string;
+          active: boolean;
+          dimmed: boolean;
+          isLive: boolean;
+        }>,
+        sourcePorts: [] as Array<{
+          ownerId: string;
+          x: number;
+          y: number;
+          color: string;
+          opacity: number;
+        }>,
+      };
+    }
+
+    const nodeById = new Map<string, PositionedNode>();
+    for (const pn of nodes) {
+      nodeById.set(pn.node.nodeId, pn);
+    }
+
+    const childCountByOwner = new Map<string, number>();
+    let lastLiveSpineIdx = -1;
+    let spineCount = 0;
+    for (const bl of busLines) {
+      if (bl.kind === 'SPINE') {
+        if (lod !== 'block' && hasRunning && bl.targetId && livePathSet.has(bl.targetId)) {
+          lastLiveSpineIdx = spineCount;
+        }
+        spineCount++;
+      } else if (bl.targetId !== '') {
+        childCountByOwner.set(bl.ownerId, (childCountByOwner.get(bl.ownerId) ?? 0) + 1);
+      }
+    }
+
+    const edges: Array<{
       idx: number;
+      bl: BusLine;
+      isSpine: boolean;
+      d: string;
+      sx: number;
+      sy: number;
+      tx: number;
+      ty: number;
+      approxLen: number;
+      flowColor: string;
+      active: boolean;
+      dimmed: boolean;
+      isLive: boolean;
     }> = [];
+
+    const portMap = new Map<
+      string,
+      {
+        ownerId: string;
+        x: number;
+        y: number;
+        hasLive: boolean;
+        liveColor: string;
+        hasActive: boolean;
+        activeColor: string;
+        allDimmed: boolean;
+      }
+    >();
+
+    let spineOrderIdx = 0;
     for (let i = 0; i < busLines.length; i++) {
       const bl = busLines[i];
-      const x1 = snapCoord(viewport.panX + bl.x1 * z);
-      const y1 = snapCoord(viewport.panY + bl.y1 * z);
-      const x2 = snapCoord(viewport.panX + bl.x2 * z);
-      const y2 = snapCoord(viewport.panY + bl.y2 * z);
+      const isSpine = bl.kind === 'SPINE';
+      if (!isSpine && bl.targetId === '') {
+        continue;
+      }
+
+      const owner = nodeById.get(bl.ownerId);
+      const target = nodeById.get(bl.targetId);
+      const active =
+        (selectedNodeId !== '' &&
+          (bl.ownerId === selectedNodeId || bl.targetId === selectedNodeId)) ||
+        (hoveredNodeId !== '' &&
+          (bl.ownerId === hoveredNodeId || bl.targetId === hoveredNodeId));
+      const dimmed =
+        matchedSet !== null &&
+        !matchedSet.has(bl.ownerId) &&
+        !matchedSet.has(bl.targetId);
+
+      if (isSpine) {
+        const isLive = lod !== 'block' && hasRunning && spineOrderIdx <= lastLiveSpineIdx;
+        spineOrderIdx++;
+
+        const cx = snapCoord(
+          viewport.panX + (owner ? owner.x + owner.width * 0.5 : bl.x1) * z,
+        );
+        const y1 = Math.round(viewport.panY + (owner ? owner.y + owner.height : bl.y1) * z);
+        const y2 = Math.round(viewport.panY + (target ? target.y : bl.y2) * z);
+        if (
+          cx < -CULL_MARGIN ||
+          cx > vw + CULL_MARGIN ||
+          Math.max(y1, y2) < -CULL_MARGIN ||
+          Math.min(y1, y2) > vh + CULL_MARGIN
+        ) {
+          continue;
+        }
+        edges.push({
+          idx: i,
+          bl,
+          isSpine: true,
+          d: `M ${cx} ${y1} L ${cx} ${y2}`,
+          sx: cx,
+          sy: y1,
+          tx: cx,
+          ty: y2,
+          approxLen: Math.abs(y2 - y1),
+          flowColor: '#3b82f6',
+          active,
+          dimmed,
+          isLive,
+        });
+        continue;
+      }
+
+      if (!owner || !target) continue;
+
+      const sx = viewport.panX + (owner.x + owner.width) * z;
+      const sy = viewport.panY + (owner.y + owner.height * 0.5) * z;
+      const tx = viewport.panX + target.x * z;
+      const ty = viewport.panY + (target.y + target.height * 0.5) * z;
       if (
-        Math.max(x1, x2) < -CULL_MARGIN ||
-        Math.min(x1, x2) > vw + CULL_MARGIN ||
-        Math.max(y1, y2) < -CULL_MARGIN ||
-        Math.min(y1, y2) > vh + CULL_MARGIN
+        Math.max(sx, tx) < -CULL_MARGIN ||
+        Math.min(sx, tx) > vw + CULL_MARGIN ||
+        Math.max(sy, ty) < -CULL_MARGIN ||
+        Math.min(sy, ty) > vh + CULL_MARGIN
       ) {
         continue;
       }
-      out.push({ bl, x1, y1, x2, y2, idx: i });
+
+      const dx = tx - sx;
+      const dy = ty - sy;
+      const childCount = childCountByOwner.get(bl.ownerId) ?? 1;
+      let d: string;
+      if (Math.abs(dy) < 1.5) {
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      } else if (childCount <= 10) {
+        const c = Math.max(18 * z, dx * 0.52);
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} C ${(sx + c).toFixed(1)} ${sy.toFixed(1)} ${(tx - c).toFixed(1)} ${ty.toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      } else {
+        const bx = sx + dx * 0.44;
+        const r = Math.min(10 * z, Math.abs(dy) * 0.45, Math.max(0, dx * 0.25));
+        const dir = dy > 0 ? 1 : -1;
+        d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(bx - r).toFixed(1)} ${sy.toFixed(1)} Q ${bx.toFixed(1)} ${sy.toFixed(1)} ${bx.toFixed(1)} ${(sy + dir * r).toFixed(1)} L ${bx.toFixed(1)} ${(ty - dir * r).toFixed(1)} Q ${bx.toFixed(1)} ${ty.toFixed(1)} ${(bx + r).toFixed(1)} ${ty.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}`;
+      }
+
+      const isLive = lod !== 'block' && hasRunning && livePathSet.has(bl.targetId);
+      const flowColor =
+        targetAccentById.get(bl.targetId) ||
+        (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
+
+      edges.push({
+        idx: i,
+        bl,
+        isSpine: false,
+        d,
+        sx,
+        sy,
+        tx,
+        ty,
+        approxLen: Math.hypot(dx, dy),
+        flowColor,
+        active,
+        dimmed,
+        isLive,
+      });
+
+      let p = portMap.get(bl.ownerId);
+      if (!p) {
+        p = {
+          ownerId: bl.ownerId,
+          x: sx,
+          y: sy,
+          hasLive: false,
+          liveColor: targetAccentById.get(bl.ownerId) || '#3b82f6',
+          hasActive: false,
+          activeColor: flowColor,
+          allDimmed: true,
+        };
+        portMap.set(bl.ownerId, p);
+      }
+      if (isLive) {
+        p.hasLive = true;
+        if (!p.liveColor) p.liveColor = flowColor;
+      }
+      if (active) {
+        p.hasActive = true;
+        p.activeColor = flowColor;
+      }
+      if (!dimmed || active) p.allDimmed = false;
     }
-    return out;
-  }, [busLines, viewport.panX, viewport.panY, z, vw, vh]);
+
+    // Draw order: static (0) -> active (1) -> live (2)
+    edges.sort((a, b) => {
+      const la = a.isLive ? 2 : a.active ? 1 : 0;
+      const lb = b.isLive ? 2 : b.active ? 1 : 0;
+      return la - lb;
+    });
+
+    const ports = Array.from(portMap.values()).map((p) => ({
+      ownerId: p.ownerId,
+      x: p.x,
+      y: p.y,
+      color: p.hasLive ? p.liveColor : p.hasActive ? p.activeColor : 'var(--edge-muted)',
+      opacity: p.allDimmed ? 0.2 : 1,
+    }));
+
+    return { visibleEdges: edges, sourcePorts: ports };
+  }, [
+    busLines,
+    nodes,
+    viewport.panX,
+    viewport.panY,
+    z,
+    vw,
+    vh,
+    lod,
+    hasRunning,
+    livePathSet,
+    targetAccentById,
+    selectedNodeId,
+    hoveredNodeId,
+    matchedSet,
+  ]);
 
   const visibleNodes = useMemo(() => {
     if (!nodes.length) return [];
@@ -639,94 +822,86 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
             width={canvasSize.width || '100%'}
             height={canvasSize.height || '100%'}
           >
-            {visibleLines.map(({ bl, x1, y1, x2, y2, idx }) => {
-              const active =
-                (selectedNodeId !== '' &&
-                  (bl.ownerId === selectedNodeId || bl.targetId === selectedNodeId)) ||
-                (hoveredNodeId !== '' &&
-                  (bl.ownerId === hoveredNodeId || bl.targetId === hoveredNodeId));
-              const dimmed =
-                matchedSet !== null &&
-                !matchedSet.has(bl.ownerId) &&
-                !matchedSet.has(bl.targetId);
+            {visibleEdges.map((edge) => {
+              const { idx, bl, isSpine, d, tx, ty, approxLen, flowColor, active, dimmed, isLive } =
+                edge;
+              const opacity = dimmed && !active && !isLive ? 0.2 : 1;
+              const baseStroke = active
+                ? flowColor
+                : bl.kind === 'SPAWN'
+                  ? 'rgba(168, 85, 247, 0.55)'
+                  : 'var(--edge-muted)';
+              const baseWidth = active
+                ? Math.max(2.0, 2.2 * z)
+                : isSpine
+                  ? Math.max(1.4, 1.6 * z)
+                  : Math.max(1.3, 1.5 * z);
+              const liveWidth = Math.max(2.0, 2.2 * z);
+              const pathId = `graph-edge-${idx}`;
 
-              const isLiveEdge =
-                lod !== 'block' &&
-                hasRunning &&
-                ((bl.targetId !== '' && livePathSet.has(bl.targetId)) ||
-                  (bl.targetId === '' && liveParentSet.has(bl.ownerId)));
-              const flowColor =
-                (bl.targetId && targetAccentById.get(bl.targetId)) ||
-                (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
-
-              const { color, width, opacity } = edgeColor(bl, active, dimmed, z);
-              const aw = Math.max(3.5, 4.5 * z);
-              const ah = Math.max(4.0, 5.2 * z);
-              const dotR = Math.max(2.2, 2.8 * z);
-              const segLen = Math.hypot(x2 - x1, y2 - y1);
               return (
-                <g key={idx} opacity={opacity}>
-                  {isLiveEdge && (
-                    <line
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke={flowColor}
-                      strokeWidth={width + 3}
-                      strokeOpacity={0.18}
-                      strokeLinecap="round"
-                    />
-                  )}
-                  <line
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke={isLiveEdge ? flowColor : color}
-                    strokeWidth={isLiveEdge ? Math.max(width, 2) : width}
-                    strokeLinecap="round"
-                  />
-                  {isLiveEdge && (
-                    <line
-                      className="edge-flow-dash"
-                      x1={x1}
-                      y1={y1}
-                      x2={x2}
-                      y2={y2}
-                      stroke="#ffffff"
-                      strokeOpacity={0.78}
-                      strokeWidth={Math.max(1.2, width * 0.72)}
-                      strokeDasharray="6 6"
-                      strokeLinecap="round"
-                    />
-                  )}
-                  {isLiveEdge && segLen >= 18 && bl.targetId !== '' && (
-                    <circle r={Math.max(2.8, 3.4 * z)} fill={flowColor}>
-                      <animateMotion
-                        dur="1.15s"
-                        repeatCount="indefinite"
-                        path={`M ${x1} ${y1} L ${x2} ${y2}`}
-                      />
-                    </circle>
-                  )}
-                  {bl.arrow &&
-                    z >= 0.42 &&
-                    (bl.kind === 'SPINE' ? (
-                      <polyline
-                        points={`${x2 - aw},${y2 - ah - 1.5} ${x2},${y2 - 1.5} ${x2 + aw},${y2 - ah - 1.5}`}
+                <g key={`e-${idx}`} opacity={opacity}>
+                  {isLive ? (
+                    <>
+                      <path
+                        d={d}
                         fill="none"
-                        stroke={isLiveEdge ? flowColor : color}
-                        strokeWidth={width}
+                        stroke={flowColor}
+                        strokeOpacity={0.14}
+                        strokeWidth={Math.max(5.0, 5.5 * z)}
                         strokeLinecap="round"
-                        strokeLinejoin="round"
                       />
-                    ) : (
-                      <circle cx={x2} cy={y2} r={dotR} fill={isLiveEdge ? flowColor : color} />
-                    ))}
+                      <path
+                        id={pathId}
+                        className="edge-flow-dash"
+                        d={d}
+                        fill="none"
+                        stroke={flowColor}
+                        strokeWidth={liveWidth}
+                        strokeDasharray="6 5"
+                        strokeLinecap="round"
+                      />
+                      {approxLen >= 14 && (
+                        <circle r={Math.max(3.2, 4.0 * z)} fill={flowColor}>
+                          <animateMotion dur="1.4s" repeatCount="indefinite">
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                      )}
+                      {!isSpine && approxLen >= 36 && (
+                        <circle r={Math.max(2.2, 2.6 * z)} fill={flowColor} opacity={0.55}>
+                          <animateMotion dur="1.4s" begin="0.7s" repeatCount="indefinite">
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                      )}
+                    </>
+                  ) : (
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={baseStroke}
+                      strokeWidth={baseWidth}
+                      strokeLinecap="round"
+                    />
+                  )}
+                  {z >= 0.6 && !isSpine && (isLive || active) && (
+                    <circle cx={tx} cy={ty} r={Math.max(2.5, 3.0 * z)} fill={flowColor} />
+                  )}
                 </g>
               );
             })}
+            {z >= 0.6 &&
+              sourcePorts.map((p) => (
+                <circle
+                  key={`p-${p.ownerId}`}
+                  cx={p.x}
+                  cy={p.y}
+                  r={Math.max(2.8, 3.5 * z)}
+                  fill={p.color}
+                  opacity={p.opacity}
+                />
+              ))}
           </svg>
 
           {visibleNodes.map(({ pn, left, top, width, height }) => {
@@ -1170,7 +1345,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
           <span className="node-footer-digest">{iconOnlyFooter}</span>
           {running ? (
             <span className="node-pill live">
-              <Loader2 size={10} className="spinning" />
+              <span className="live-dot" />
               {dur ? m.runningElapsed(dur) : m.statusRunning}
             </span>
           ) : (

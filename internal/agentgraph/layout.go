@@ -21,8 +21,8 @@ const (
 	SubagentCardWidth  = float32(328)
 	SubagentCardHeight = float32(100)
 
-	SpineGapY     = float32(18)
-	BranchGapX    = float32(52)
+	SpineGapY     = float32(26)
+	BranchGapX    = float32(64)
 	StepGapY      = float32(8)
 	CanvasPadding = float32(28)
 
