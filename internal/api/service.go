@@ -70,6 +70,7 @@ type GetGraphResponse struct {
 	TotalSteps     int                    `json:"totalSteps"`
 	TotalSubagents int                    `json:"totalSubagents"`
 	Layout         agentgraph.GraphLayout `json:"layout"`
+	AllNodes       []agentgraph.GraphNode `json:"allNodes"`
 	Revision       uint64                 `json:"revision"`
 }
 
@@ -243,6 +244,11 @@ func (s *Service) GetGraph(req GetGraphRequest) (GetGraphResponse, error) {
 		layout.CollapsibleIDs = []string{}
 	}
 
+	allNodes := graph.Nodes
+	if allNodes == nil {
+		allNodes = []agentgraph.GraphNode{}
+	}
+
 	return GetGraphResponse{
 		RootSessionID:  rootSessionID,
 		RootNodeID:     graph.RootNodeID,
@@ -253,6 +259,7 @@ func (s *Service) GetGraph(req GetGraphRequest) (GetGraphResponse, error) {
 		TotalSteps:     graph.TotalSteps,
 		TotalSubagents: graph.TotalSubagents,
 		Layout:         layout,
+		AllNodes:       allNodes,
 		Revision:       s.engine.Revision(),
 	}, nil
 }

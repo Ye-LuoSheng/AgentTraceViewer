@@ -86,6 +86,48 @@ export interface Messages {
   syncAllTipOn: string;
   syncAllTipOff: string;
   hostOnlyBadge: (name: string) => string;
+  viewGraph: string;
+  viewTimeline: string;
+  viewStats: string;
+  viewConversation: string;
+  selectSession: string;
+  noSessions: string;
+  graphSearchPlaceholder: string;
+  filterFailedOnly: string;
+  filterCatCmd: string;
+  filterCatWrite: string;
+  filterCatRead: string;
+  filterCatSubagent: string;
+  clearFilters: string;
+  matchCount: (matched: number, total: number) => string;
+  timelineEmpty: string;
+  timelineFilterAll: string;
+  timelineSlowestFirst: string;
+  timelineSpan: (dur: string) => string;
+  statsTotalDuration: string;
+  statsTotalTokens: string;
+  statsCacheHit: string;
+  statsEstCost: string;
+  statsFailRate: string;
+  statsTurnTokens: string;
+  statsToolBreakdown: string;
+  statsSlowestSteps: string;
+  statsCostHint: string;
+  statsStepsCount: (steps: number, failed: number) => string;
+  convEmpty: string;
+  convNoSteps: string;
+  convUserPrompt: string;
+  convStepsSummary: (n: number) => string;
+  minimapLabel: string;
+  catCommand: string;
+  catFileRead: string;
+  catFileWrite: string;
+  catSearch: string;
+  catBrowser: string;
+  catSubagent: string;
+  catTask: string;
+  catMCP: string;
+  catOther: string;
 }
 
 export const zhMessages: Messages = {
@@ -174,6 +216,48 @@ export const zhMessages: Messages = {
   syncAllTipOn: '已开启：同步并展示本机全部 Agent 工具的对话',
   syncAllTipOff: '已关闭：仅同步并展示当前宿主工具的对话图谱',
   hostOnlyBadge: (name) => `仅 ${name}`,
+  viewGraph: '图谱',
+  viewTimeline: '时间线',
+  viewStats: '统计',
+  viewConversation: '对话流',
+  selectSession: '选择会话',
+  noSessions: '暂无匹配会话',
+  graphSearchPlaceholder: '高亮节点…',
+  filterFailedOnly: '仅失败',
+  filterCatCmd: '命令',
+  filterCatWrite: '写文件',
+  filterCatRead: '读/搜',
+  filterCatSubagent: '子代理',
+  clearFilters: '清除',
+  matchCount: (matched, total) => `${matched}/${total}`,
+  timelineEmpty: '当前会话暂无可展示的时间线步骤。',
+  timelineFilterAll: '全部步骤',
+  timelineSlowestFirst: '最慢优先',
+  timelineSpan: (dur) => `总跨度 ${dur}`,
+  statsTotalDuration: '总耗时',
+  statsTotalTokens: 'Token 总量',
+  statsCacheHit: '缓存命中率',
+  statsEstCost: '估算费用',
+  statsFailRate: '步骤失败率',
+  statsTurnTokens: '各轮次 Token 分布',
+  statsToolBreakdown: '工具类别占比',
+  statsSlowestSteps: '最慢步骤 Top 10',
+  statsCostHint: '按混合估算费率计算（输入 $1.5 / 输出 $6 / 缓存 $0.15 每百万 Token），仅供参考',
+  statsStepsCount: (steps, failed) => `${steps} 步 · ${failed} 失败`,
+  convEmpty: '当前会话暂无对话轮次。',
+  convNoSteps: '无工具调用（直接回复）',
+  convUserPrompt: '用户提问',
+  convStepsSummary: (n) => `${n} 个工具步骤`,
+  minimapLabel: '缩略图',
+  catCommand: '终端命令',
+  catFileRead: '读取文件',
+  catFileWrite: '写入文件',
+  catSearch: '代码搜索',
+  catBrowser: '浏览器',
+  catSubagent: '子代理',
+  catTask: '任务管理',
+  catMCP: 'MCP 工具',
+  catOther: '其他',
 };
 
 export const enMessages: Messages = {
@@ -262,6 +346,48 @@ export const enMessages: Messages = {
   syncAllTipOn: 'Enabled: syncing & showing conversations from all local agents',
   syncAllTipOff: 'Disabled: syncing & showing only the current host agent',
   hostOnlyBadge: (name) => `${name} only`,
+  viewGraph: 'Graph',
+  viewTimeline: 'Timeline',
+  viewStats: 'Stats',
+  viewConversation: 'Chat',
+  selectSession: 'Select session',
+  noSessions: 'No matching sessions',
+  graphSearchPlaceholder: 'Highlight nodes…',
+  filterFailedOnly: 'Failed',
+  filterCatCmd: 'Cmd',
+  filterCatWrite: 'Write',
+  filterCatRead: 'Read',
+  filterCatSubagent: 'Subagent',
+  clearFilters: 'Clear',
+  matchCount: (matched, total) => `${matched}/${total}`,
+  timelineEmpty: 'No timeline steps available for this session.',
+  timelineFilterAll: 'All steps',
+  timelineSlowestFirst: 'Slowest first',
+  timelineSpan: (dur) => `Span ${dur}`,
+  statsTotalDuration: 'Total Duration',
+  statsTotalTokens: 'Total Tokens',
+  statsCacheHit: 'Cache Hit Rate',
+  statsEstCost: 'Est. Cost',
+  statsFailRate: 'Step Failure Rate',
+  statsTurnTokens: 'Tokens per Turn',
+  statsToolBreakdown: 'Tool Breakdown',
+  statsSlowestSteps: 'Top 10 Slowest Steps',
+  statsCostHint: 'Estimated with blended rates ($1.5 in / $6 out / $0.15 cache per 1M tokens)',
+  statsStepsCount: (steps, failed) => `${steps} steps · ${failed} failed`,
+  convEmpty: 'No conversation turns in this session.',
+  convNoSteps: 'No tool calls (direct reply)',
+  convUserPrompt: 'User Prompt',
+  convStepsSummary: (n) => `${n} tool steps`,
+  minimapLabel: 'Minimap',
+  catCommand: 'Command',
+  catFileRead: 'File Read',
+  catFileWrite: 'File Write',
+  catSearch: 'Search',
+  catBrowser: 'Browser',
+  catSubagent: 'Subagent',
+  catTask: 'Task',
+  catMCP: 'MCP',
+  catOther: 'Other',
 };
 
 export function getMessages(lang: Lang): Messages {

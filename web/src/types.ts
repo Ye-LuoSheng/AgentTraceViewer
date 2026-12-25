@@ -147,7 +147,16 @@ export interface GetGraphResponse {
   totalSteps: number;
   totalSubagents: number;
   layout: GraphLayout;
+  allNodes: GraphNode[];
   revision: number;
+}
+
+export type ViewMode = 'graph' | 'timeline' | 'stats' | 'conversation';
+
+export interface GraphFilterState {
+  keyword: string;
+  failedOnly: boolean;
+  category: ToolCategoryValue | null;
 }
 
 export interface SyncCandidate {

@@ -1,134 +1,95 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import {
+  BarChart3,
+  Clock,
+  GitBranch,
+  ListFilter,
+  MessageSquare,
+  Moon,
+  PanelLeft,
+  RefreshCw,
+  Sun,
+} from 'lucide-react';
+import { ConversationView } from './components/ConversationView';
 import { DetailDrawer } from './components/DetailDrawer';
 import { GraphCanvas } from './components/GraphCanvas';
+import { SessionPicker } from './components/SessionPicker';
+import { StatsView } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
-import { getMessages, statusLabel, type Lang } from './i18n';
+import { TimelineView } from './components/TimelineView';
+import { getMessages, statusLabel } from './i18n';
+import { appReducer, detectLang, initialAppState } from './state';
 import { initTransport, type TraceTransport } from './transport';
 import {
   compactPath,
   formatRelativeTime,
   sourceAccent,
   sourceLabel,
-  type GetGraphResponse,
-  type Session,
   type Source,
-  type SyncCandidate,
+  type ViewMode,
 } from './types';
 
-const SOURCES: Source[] = [
-  '',
-  'ANTIGRAVITY',
-  'DEEPSEEK_DSH',
-  'CODEX',
-];
-
-function detectLang(locale?: string): Lang {
-  const raw = (locale || navigator.language || 'zh').toLowerCase();
-  return raw.startsWith('zh') ? 'zh' : 'en';
-}
+const SOURCES: Source[] = ['', 'ANTIGRAVITY', 'DEEPSEEK_DSH', 'CODEX'];
 
 export const App: React.FC = () => {
-  const [transport, setTransport] = useState<TraceTransport | null>(null);
-  const [lang, setLang] = useState<Lang>(() => detectLang());
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-
-  const [sessions, setSessions] = useState<Session[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [runningCount, setRunningCount] = useState(0);
-  const [runningSubCount, setRunningSubCount] = useState(0);
-  const [firstRunningId, setFirstRunningId] = useState('');
-  const [syncing, setSyncing] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [hostSource, setHostSource] = useState<Source>('');
-  const [syncAllAgents, setSyncAllAgents] = useState(true);
-
-  const [sourceFilter, setSourceFilter] = useState<Source>('');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-
-  const [selectedSessionId, setSelectedSessionId] = useState('');
-  const [graphResp, setGraphResp] = useState<GetGraphResponse | null>(null);
-  const [selectedNodeId, setSelectedNodeId] = useState('');
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [fullscreen, setFullscreen] = useState(false);
-
-  const [reverseTurns, setReverseTurns] = useState<boolean | undefined>(undefined);
-  const [collapsed, setCollapsed] = useState<Record<string, boolean> | undefined>(undefined);
-  const [fullSteps, setFullSteps] = useState<Record<string, boolean>>({});
-  const [useDefaultFold, setUseDefaultFold] = useState(true);
-
-  const [resetViewSeq, setResetViewSeq] = useState(0);
-  const [fitSeq, setFitSeq] = useState(0);
-  const [focusReq, setFocusReq] = useState<{ nodeId: string; nonce: number } | null>(null);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const [syncModalOpen, setSyncModalOpen] = useState(false);
-  const [syncLoading, setSyncLoading] = useState(false);
-  const [syncCandidates, setSyncCandidates] = useState<SyncCandidate[]>([]);
-  const [syncManualOnly, setSyncManualOnly] = useState(false);
-
+  const [state, dispatch] = useReducer(appReducer, initialAppState);
+  const [transport, setTransport] = React.useState<TraceTransport | null>(null);
+  const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const lastLoadedSessionRef = useRef('');
-  const m = useMemo(() => getMessages(lang), [lang]);
+
+  const m = useMemo(() => getMessages(state.lang), [state.lang]);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    document.documentElement.setAttribute('data-theme', state.theme);
+  }, [state.theme]);
 
   useEffect(() => {
-    const t = window.setTimeout(() => setDebouncedQuery(searchQuery), 180);
+    const t = window.setTimeout(() => setDebouncedQuery(state.searchQuery), 180);
     return () => window.clearTimeout(t);
-  }, [searchQuery]);
+  }, [state.searchQuery]);
 
   // Initialize dual transport (MCP App when inside Antigravity iframe, HTTP otherwise)
   useEffect(() => {
     let active = true;
     initTransport({
       onThemeChange: (t) => {
-        if (active) setTheme(t);
+        if (active) dispatch({ type: 'SET_THEME', theme: t });
       },
       onLocaleChange: (loc) => {
-        if (active) setLang(detectLang(loc));
+        if (active) dispatch({ type: 'SET_LANG', lang: detectLang(loc) });
       },
       onToolInput: (args) => {
         if (!active) return;
-        if (typeof args.source === 'string') setSourceFilter(args.source as Source);
-        if (typeof args.query === 'string') setSearchQuery(args.query);
-        if (typeof args.sessionId === 'string' && args.sessionId) {
-          setSelectedSessionId(args.sessionId);
-          setUseDefaultFold(true);
-          setReverseTurns(undefined);
-          setCollapsed(undefined);
-          setFullSteps({});
-        }
+        dispatch({
+          type: 'APPLY_TOOL_INPUT',
+          source: typeof args.source === 'string' ? (args.source as Source) : undefined,
+          query: typeof args.query === 'string' ? args.query : undefined,
+          sessionId: typeof args.sessionId === 'string' ? args.sessionId : undefined,
+        });
       },
       onToolResult: (payload) => {
         if (!active) return;
-        if (payload.sessions) setSessions(payload.sessions);
-        if (typeof payload.totalCount === 'number') setTotalCount(payload.totalCount);
-        if (typeof payload.runningCount === 'number') setRunningCount(payload.runningCount);
-        if (typeof payload.runningSubagentCount === 'number') {
-          setRunningSubCount(payload.runningSubagentCount);
-        }
-        if (typeof payload.firstRunningSessionId === 'string') {
-          setFirstRunningId(payload.firstRunningSessionId);
-        }
-        if (typeof payload.revision === 'number') setRevision(payload.revision);
-        if (typeof payload.syncing === 'boolean') setSyncing(payload.syncing);
-        if (typeof payload.hostSource === 'string') setHostSource(payload.hostSource as Source);
-        if (typeof payload.syncAllAgents === 'boolean') setSyncAllAgents(payload.syncAllAgents);
-        if (typeof payload.source === 'string') setSourceFilter(payload.source as Source);
-        if (typeof payload.query === 'string') setSearchQuery(payload.query);
-        if (payload.selectedSessionId) {
-          setSelectedSessionId(payload.selectedSessionId);
-          setUseDefaultFold(true);
-          setReverseTurns(undefined);
-          setCollapsed(undefined);
-          setFullSteps({});
-        }
+        dispatch({
+          type: 'APPLY_TOOL_RESULT',
+          sessions: payload.sessions,
+          selectedSessionId: payload.selectedSessionId,
+          source: typeof payload.source === 'string' ? (payload.source as Source) : undefined,
+          query: typeof payload.query === 'string' ? payload.query : undefined,
+          revision: payload.revision,
+          syncing: payload.syncing,
+          totalCount: payload.totalCount,
+          runningCount: payload.runningCount,
+          runningSubagentCount: payload.runningSubagentCount,
+          firstRunningSessionId: payload.firstRunningSessionId,
+          hostSource: typeof payload.hostSource === 'string' ? (payload.hostSource as Source) : undefined,
+          syncAllAgents: payload.syncAllAgents,
+        });
       },
     }).then((t) => {
-      if (active) setTransport(t);
+      if (!active) return;
+      setTransport(t);
+      // Hide duplicate left session sidebar inside MCP App hosts; keep open in standalone browser
+      dispatch({ type: 'SET_SIDEBAR_OPEN', open: t.mode === 'http' });
     });
     return () => {
       active = false;
@@ -139,52 +100,33 @@ export const App: React.FC = () => {
     if (!transport) return;
     try {
       const res = await transport.listSessions({
-        source: sourceFilter,
+        source: state.sourceFilter,
         query: debouncedQuery,
         limit: 200,
       });
-      setSessions(res.sessions);
-      setTotalCount(res.totalCount);
-      setRunningCount(res.runningCount);
-      setRunningSubCount(res.runningSubagentCount);
-      setFirstRunningId(res.firstRunningSessionId);
-      setRevision(res.revision);
-      setSyncing(res.syncing);
-      setHostSource(res.hostSource ?? '');
-      setSyncAllAgents(res.syncAllAgents ?? true);
-      setErrorMsg('');
-      setSelectedSessionId((cur) => {
-        if (cur && res.sessions.some((s) => s.id === cur)) return cur;
-        if (res.sessions.length > 0) return res.sessions[0].id;
-        return '';
-      });
+      dispatch({ type: 'APPLY_SESSIONS', payload: res });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
-  }, [transport, sourceFilter, debouncedQuery]);
+  }, [transport, state.sourceFilter, debouncedQuery]);
 
-  // Initial & filter-driven session list fetch
   useEffect(() => {
     if (!transport) return;
     loadSessions();
-  }, [transport, sourceFilter, debouncedQuery, loadSessions]);
+  }, [transport, state.sourceFilter, debouncedQuery, loadSessions]);
 
-  // Live revision subscription (SSE in HTTP mode, polling in MCP App mode)
   useEffect(() => {
     if (!transport?.subscribeRevision) return;
     return transport.subscribeRevision((nextRev, nextSyncing) => {
-      setSyncing(nextSyncing);
-      setRevision((prev) => {
-        if (nextRev > prev) {
-          loadSessions();
-          return nextRev;
-        }
-        return prev;
-      });
+      if (nextRev > state.revision) {
+        dispatch({ type: 'SET_REVISION', revision: nextRev, syncing: nextSyncing });
+        loadSessions();
+      } else if (nextSyncing !== state.syncing) {
+        dispatch({ type: 'SET_SYNCING', syncing: nextSyncing });
+      }
     });
-  }, [transport, loadSessions]);
+  }, [transport, state.revision, state.syncing, loadSessions]);
 
-  // Fetch & layout graph when session, revision, or fold state changes
   const fetchGraph = useCallback(
     async (opts?: {
       sessionId?: string;
@@ -195,64 +137,125 @@ export const App: React.FC = () => {
       resetViewport?: boolean;
     }) => {
       if (!transport) return;
-      const targetId = opts?.sessionId ?? selectedSessionId;
+      const targetId = opts?.sessionId ?? state.selectedSessionId;
       if (!targetId) {
-        setGraphResp(null);
+        dispatch({ type: 'CLEAR_GRAPH' });
         return;
       }
       try {
         const res = await transport.getGraph({
           sessionId: targetId,
-          reverseTurns: opts?.reverse ?? reverseTurns,
-          collapsed: opts?.collapsedMap ?? collapsed,
-          fullSteps: opts?.fullStepsMap ?? fullSteps,
-          useDefaultFold: opts?.defaultFold ?? useDefaultFold,
+          reverseTurns: opts?.reverse ?? state.reverseTurns,
+          collapsed: opts?.collapsedMap ?? state.collapsed,
+          fullSteps: opts?.fullStepsMap ?? state.fullSteps,
+          useDefaultFold: opts?.defaultFold ?? state.useDefaultFold,
         });
-        setGraphResp(res);
-        setReverseTurns(res.reverseTurns);
-        setCollapsed(res.collapsed);
-        setFullSteps(res.fullSteps);
-        setUseDefaultFold(false);
-        setErrorMsg('');
-        if (opts?.resetViewport || lastLoadedSessionRef.current !== res.rootSessionId) {
+        const isNewSession =
+          Boolean(opts?.resetViewport) || lastLoadedSessionRef.current !== res.rootSessionId;
+        if (isNewSession) {
           lastLoadedSessionRef.current = res.rootSessionId;
-          setResetViewSeq((n) => n + 1);
         }
+        dispatch({ type: 'APPLY_GRAPH', resp: res, resetViewport: isNewSession });
       } catch (err) {
-        setErrorMsg(err instanceof Error ? err.message : String(err));
+        dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
       }
     },
-    [transport, selectedSessionId, reverseTurns, collapsed, fullSteps, useDefaultFold],
+    [
+      transport,
+      state.selectedSessionId,
+      state.reverseTurns,
+      state.collapsed,
+      state.fullSteps,
+      state.useDefaultFold,
+    ],
   );
 
   useEffect(() => {
-    if (!transport || !selectedSessionId) {
-      if (!selectedSessionId) setGraphResp(null);
+    if (!transport || !state.selectedSessionId) {
+      if (!state.selectedSessionId) dispatch({ type: 'CLEAR_GRAPH' });
       return;
     }
-    fetchGraph({ sessionId: selectedSessionId });
+    fetchGraph({ sessionId: state.selectedSessionId });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [transport, selectedSessionId, revision]);
+  }, [transport, state.selectedSessionId, state.revision]);
 
-  const handleSelectSession = (id: string) => {
-    if (id === selectedSessionId) return;
-    setSelectedSessionId(id);
-    setSelectedNodeId('');
-    setDetailOpen(false);
-    setReverseTurns(undefined);
-    setCollapsed(undefined);
-    setFullSteps({});
-    setUseDefaultFold(true);
-  };
+  const handleToggleCollapse = useCallback(
+    (nodeId: string) => {
+      const next = { ...(state.collapsed ?? {}) };
+      next[nodeId] = !next[nodeId];
+      dispatch({ type: 'SET_FOLD_STATE', collapsed: next, useDefaultFold: false });
+      fetchGraph({ collapsedMap: next, defaultFold: false });
+    },
+    [state.collapsed, fetchGraph],
+  );
+
+  // Global keyboard shortcuts: J/K navigate turns, Enter expand/collapse or open detail, Esc close overlays
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const inInput =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.isContentEditable);
+
+      if (e.key === 'Escape') {
+        if (state.syncModalOpen) dispatch({ type: 'CLOSE_SYNC_MODAL' });
+        else if (state.detailOpen) dispatch({ type: 'CLOSE_DETAIL' });
+        return;
+      }
+
+      if (inInput || state.syncModalOpen || state.viewMode !== 'graph' || !state.graphResp) {
+        return;
+      }
+
+      const turnNodes = state.graphResp.layout.nodes.filter((n) => n.node.kind === 'TURN');
+      if (!turnNodes.length) return;
+
+      if (e.key === 'j' || e.key === 'J' || e.key === 'k' || e.key === 'K') {
+        e.preventDefault();
+        const dir = e.key === 'j' || e.key === 'J' ? 1 : -1;
+        const curIdx = turnNodes.findIndex((n) => n.node.nodeId === state.selectedNodeId);
+        const nextIdx =
+          curIdx === -1
+            ? dir > 0
+              ? 0
+              : turnNodes.length - 1
+            : (curIdx + dir + turnNodes.length) % turnNodes.length;
+        const nextId = turnNodes[nextIdx].node.nodeId;
+        dispatch({ type: 'SELECT_NODE', nodeId: nextId, openDetail: state.detailOpen, focus: true });
+      } else if (e.key === 'Enter' && state.selectedNodeId) {
+        const pn = state.graphResp.layout.nodes.find(
+          (n) => n.node.nodeId === state.selectedNodeId,
+        );
+        if (pn && pn.childCount > 0) {
+          e.preventDefault();
+          handleToggleCollapse(pn.node.nodeId);
+        } else if (pn) {
+          e.preventDefault();
+          dispatch({ type: 'SELECT_NODE', nodeId: pn.node.nodeId, openDetail: true });
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    state.syncModalOpen,
+    state.detailOpen,
+    state.viewMode,
+    state.graphResp,
+    state.selectedNodeId,
+    handleToggleCollapse,
+  ]);
 
   const handleRefresh = async () => {
     if (!transport) return;
-    setSyncing(true);
+    dispatch({ type: 'SET_SYNCING', syncing: true });
     try {
       await transport.refreshSync();
       await loadSessions();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -260,30 +263,27 @@ export const App: React.FC = () => {
     if (!transport) return;
     try {
       await transport.deleteSession(id);
-      if (selectedSessionId === id) {
-        setSelectedSessionId('');
-        setGraphResp(null);
-        setDetailOpen(false);
+      if (state.selectedSessionId === id) {
+        dispatch({ type: 'SELECT_SESSION', sessionId: '', force: true });
       }
       await loadSessions();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handleOpenSyncModal = async () => {
     if (!transport) return;
-    setSyncModalOpen(true);
-    setSyncLoading(true);
-    setSyncCandidates([]);
+    dispatch({ type: 'OPEN_SYNC_MODAL' });
     try {
       const res = await transport.discoverConversations();
-      setSyncCandidates(res.candidates);
-      setSyncManualOnly(res.manualOnly);
+      dispatch({
+        type: 'SET_SYNC_CANDIDATES',
+        candidates: res.candidates,
+        manualOnly: res.manualOnly,
+      });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
-    } finally {
-      setSyncLoading(false);
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
@@ -293,180 +293,135 @@ export const App: React.FC = () => {
     manualOnly: boolean,
   ) => {
     if (!transport) return;
-    setSyncModalOpen(false);
-    setSyncing(true);
+    dispatch({ type: 'CLOSE_SYNC_MODAL' });
+    dispatch({ type: 'SET_SYNCING', syncing: true });
     try {
       await transport.applySelectiveSync(selectedIds, unselectedIds, manualOnly);
       await loadSessions();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
   const handleToggleSyncAll = async () => {
-    if (!transport || !hostSource) return;
-    const next = !syncAllAgents;
+    if (!transport || !state.hostSource) return;
     try {
-      const st = await transport.setSyncAllAgents(next);
-      setSyncAllAgents(st.syncAllAgents);
-      setHostSource(st.hostSource ?? hostSource);
-      setSourceFilter('');
-      setSyncing(st.syncing);
+      const st = await transport.setSyncAllAgents(!state.syncAllAgents);
+      dispatch({ type: 'APPLY_STATUS', status: st });
+      dispatch({ type: 'SET_SOURCE_FILTER', source: '' });
       const res = await transport.listSessions({
         source: '',
         query: debouncedQuery,
         limit: 200,
       });
-      setSessions(res.sessions);
-      setTotalCount(res.totalCount);
-      setRunningCount(res.runningCount);
-      setRunningSubCount(res.runningSubagentCount);
-      setFirstRunningId(res.firstRunningSessionId);
-      setRevision(res.revision);
-      setSyncing(res.syncing);
-      setSelectedSessionId((cur) => {
-        if (cur && res.sessions.some((s) => s.id === cur)) return cur;
-        return res.sessions[0]?.id ?? '';
-      });
-      setErrorMsg('');
+      dispatch({ type: 'APPLY_SESSIONS', payload: res });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : String(err));
+      dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
   };
 
-  const showSourceFilters = !hostSource || syncAllAgents;
-
-  const handleToggleCollapse = (nodeId: string) => {
-    const next = { ...(collapsed ?? {}) };
-    next[nodeId] = !next[nodeId];
-    setCollapsed(next);
-    fetchGraph({ collapsedMap: next, defaultFold: false });
-  };
-
   const handleToggleFullSteps = (parentNodeId: string) => {
-    const next = { ...fullSteps, [parentNodeId]: !fullSteps[parentNodeId] };
-    setFullSteps(next);
+    const next = { ...state.fullSteps, [parentNodeId]: !state.fullSteps[parentNodeId] };
+    dispatch({ type: 'SET_FOLD_STATE', fullSteps: next, useDefaultFold: false });
     fetchGraph({ fullStepsMap: next, defaultFold: false });
   };
 
   const handleExpandAll = () => {
-    setCollapsed({});
+    dispatch({ type: 'SET_FOLD_STATE', collapsed: {}, useDefaultFold: false });
     fetchGraph({ collapsedMap: {}, defaultFold: false });
   };
 
   const handleSmartFold = () => {
-    setFullSteps({});
-    setUseDefaultFold(true);
+    dispatch({ type: 'SET_FOLD_STATE', collapsed: undefined, fullSteps: {}, useDefaultFold: true });
     fetchGraph({ collapsedMap: undefined, fullStepsMap: {}, defaultFold: true });
   };
 
   const handleToggleOrder = () => {
-    const nextRev = !reverseTurns;
-    setReverseTurns(nextRev);
+    const nextRev = !state.reverseTurns;
+    dispatch({ type: 'SET_FOLD_STATE', reverseTurns: nextRev, useDefaultFold: true });
     fetchGraph({ reverse: nextRev, defaultFold: true });
   };
 
   const handleJumpRunning = () => {
-    if (!firstRunningId) return;
-    if (selectedSessionId !== firstRunningId) {
-      handleSelectSession(firstRunningId);
-    } else if (graphResp) {
-      const runningNode = graphResp.layout.nodes.find((n) => n.node.status === 'RUNNING');
+    if (!state.firstRunningId) return;
+    if (state.selectedSessionId !== state.firstRunningId) {
+      dispatch({ type: 'SELECT_SESSION', sessionId: state.firstRunningId });
+    } else if (state.graphResp) {
+      const runningNode = state.graphResp.layout.nodes.find((n) => n.node.status === 'RUNNING');
       if (runningNode) {
-        setSelectedNodeId(runningNode.node.nodeId);
-        setDetailOpen(true);
-        setFocusReq({ nodeId: runningNode.node.nodeId, nonce: Date.now() });
+        dispatch({ type: 'SET_VIEW_MODE', viewMode: 'graph' });
+        dispatch({ type: 'SELECT_NODE', nodeId: runningNode.node.nodeId, openDetail: true, focus: true });
       }
     }
   };
 
-  const selectedNode = useMemo(() => {
-    if (!graphResp || !selectedNodeId) return null;
-    return graphResp.layout.nodes.find((n) => n.node.nodeId === selectedNodeId)?.node ?? null;
-  }, [graphResp, selectedNodeId]);
+  const showSourceFilters = !state.hostSource || state.syncAllAgents;
+  const allNodes = state.graphResp?.allNodes ?? [];
 
-  const statsText = graphResp
-    ? m.treeStats(
-        graphResp.totalTurns,
-        graphResp.totalSteps,
-        graphResp.layout.visibleNodes,
-        graphResp.layout.totalNodes,
-      )
-    : m.description;
+  const selectedNode = useMemo(() => {
+    if (!state.graphResp || !state.selectedNodeId) return null;
+    return (
+      state.graphResp.allNodes?.find((n) => n.nodeId === state.selectedNodeId) ??
+      state.graphResp.layout.nodes.find((n) => n.node.nodeId === state.selectedNodeId)?.node ??
+      null
+    );
+  }, [state.graphResp, state.selectedNodeId]);
+
+  const viewTabs: Array<{ id: ViewMode; label: string; icon: React.ReactNode }> = [
+    { id: 'graph', label: m.viewGraph, icon: <GitBranch size={13} /> },
+    { id: 'timeline', label: m.viewTimeline, icon: <Clock size={13} /> },
+    { id: 'stats', label: m.viewStats, icon: <BarChart3 size={13} /> },
+    { id: 'conversation', label: m.viewConversation, icon: <MessageSquare size={13} /> },
+  ];
 
   return (
-    <div className={`app-shell${fullscreen ? ' fullscreen' : ''}`}>
-      {!fullscreen && (
-        <>
-          <header className="top-bar">
-            <h1 className="app-title">{m.title}</h1>
-            <span className="mode-badge">
-              {transport?.mode === 'mcp-app' ? m.modeMcp : m.modeHttp}
-            </span>
-            <span className="top-stats" title={statsText}>
-              {statsText}
-            </span>
-            <div className="top-actions">
-              <span className="status-summary">{m.totalSessions(totalCount)}</span>
-              {runningCount > 0 ? (
-                <button className="status-running-btn" onClick={handleJumpRunning}>
-                  <span className="pulse-dot" />
-                  {runningSubCount > 0
-                    ? m.runningWithSub(runningCount, runningSubCount)
-                    : m.runningBadge(runningCount)}
-                </button>
-              ) : (
-                <span className="status-summary">{m.idleBadge}</span>
-              )}
-              <button
-                className="icon-btn"
-                title="ZH / EN"
-                onClick={() => setLang((l) => (l === 'zh' ? 'en' : 'zh'))}
-              >
-                {lang === 'zh' ? 'EN' : '中'}
-              </button>
-              {transport?.mode !== 'mcp-app' && (
-                <button
-                  className="icon-btn"
-                  title={m.toggleTheme}
-                  onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-                >
-                  {theme === 'dark' ? '☀' : '☾'}
-                </button>
-              )}
-            </div>
-          </header>
-
-          <div className="header-bar">
+    <div className={`app-shell${state.fullscreen ? ' fullscreen' : ''}`}>
+      {!state.fullscreen && (
+        <header className="unified-topbar">
+          <div className="topbar-left">
             <button
-              className={`icon-btn${sidebarOpen ? ' active' : ''}`}
+              className={`icon-btn${state.sidebarOpen ? ' active' : ''}`}
               title={m.toggleSidebar}
-              onClick={() => setSidebarOpen((o) => !o)}
+              onClick={() => dispatch({ type: 'TOGGLE_SIDEBAR' })}
             >
-              ◧
+              <PanelLeft size={14} />
             </button>
 
-            <div className="search-box">
-              <span className="search-icon">⌕</span>
-              <input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={m.searchPlaceholder}
-              />
-              {searchQuery && (
-                <button className="search-clear" onClick={() => setSearchQuery('')}>
-                  ✕
-                </button>
-              )}
-            </div>
+            <h1 className="app-title">{m.title}</h1>
 
+            <SessionPicker
+              sessions={state.sessions}
+              selectedSessionId={state.selectedSessionId}
+              lang={state.lang}
+              messages={m}
+              onSelect={(id) => dispatch({ type: 'SELECT_SESSION', sessionId: id })}
+              onDelete={handleDeleteSession}
+            />
+
+            <div className="view-segmented" role="tablist">
+              {viewTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  role="tab"
+                  aria-selected={state.viewMode === tab.id}
+                  className={`seg-btn${state.viewMode === tab.id ? ' active' : ''}`}
+                  onClick={() => dispatch({ type: 'SET_VIEW_MODE', viewMode: tab.id })}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="topbar-right">
             {showSourceFilters ? (
-              <div className="filter-pills">
+              <div className="compact-source-pills">
                 {SOURCES.map((src) => (
                   <button
                     key={src || 'all'}
-                    className={`pill-btn${sourceFilter === src ? ' active' : ''}`}
-                    onClick={() => setSourceFilter(src)}
+                    className={`pill-btn sm${state.sourceFilter === src ? ' active' : ''}`}
+                    onClick={() => dispatch({ type: 'SET_SOURCE_FILTER', source: src })}
                   >
                     {src && (
                       <span
@@ -482,60 +437,94 @@ export const App: React.FC = () => {
               <span className="host-only-pill">
                 <span
                   className="pill-dot"
-                  style={{ background: sourceAccent(hostSource) }}
+                  style={{ background: sourceAccent(state.hostSource) }}
                 />
-                {m.hostOnlyBadge(sourceLabel(hostSource))}
+                {m.hostOnlyBadge(sourceLabel(state.hostSource))}
               </span>
             )}
 
-            <div className="header-right">
-              {hostSource && (
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={syncAllAgents}
-                  className={`sync-all-switch${syncAllAgents ? ' on' : ''}`}
-                  title={syncAllAgents ? m.syncAllTipOn : m.syncAllTipOff}
-                  onClick={handleToggleSyncAll}
-                >
-                  <span className="switch-track">
-                    <span className="switch-thumb" />
-                  </span>
-                  <span>{m.syncAllLabel}</span>
-                </button>
-              )}
-              <button className="chip-btn" onClick={handleOpenSyncModal}>
-                {m.selectSync}
+            {state.runningCount > 0 && (
+              <button className="status-running-btn" onClick={handleJumpRunning}>
+                <span className="pulse-dot" />
+                {state.runningSubCount > 0
+                  ? m.runningWithSub(state.runningCount, state.runningSubCount)
+                  : m.runningBadge(state.runningCount)}
               </button>
-              <button className="chip-btn primary" onClick={handleRefresh}>
-                <span className={syncing ? 'spinning' : undefined}>↻</span>
-                {m.refresh}
+            )}
+
+            {state.hostSource && (
+              <button
+                type="button"
+                role="switch"
+                aria-checked={state.syncAllAgents}
+                className={`sync-all-switch${state.syncAllAgents ? ' on' : ''}`}
+                title={state.syncAllAgents ? m.syncAllTipOn : m.syncAllTipOff}
+                onClick={handleToggleSyncAll}
+              >
+                <span className="switch-track">
+                  <span className="switch-thumb" />
+                </span>
+                <span className="switch-label">{m.syncAllLabel}</span>
               </button>
-            </div>
+            )}
+
+            <button
+              className="icon-btn"
+              title={m.selectSync}
+              onClick={handleOpenSyncModal}
+            >
+              <ListFilter size={14} />
+            </button>
+
+            <button
+              className="icon-btn primary-icon"
+              title={m.refresh}
+              onClick={handleRefresh}
+            >
+              <RefreshCw size={13} className={state.syncing ? 'spinning' : undefined} />
+            </button>
+
+            <button
+              className="icon-btn lang-btn"
+              title="ZH / EN"
+              onClick={() => dispatch({ type: 'TOGGLE_LANG' })}
+            >
+              {state.lang === 'zh' ? 'EN' : '中'}
+            </button>
+
+            {transport?.mode !== 'mcp-app' && (
+              <button
+                className="icon-btn"
+                title={m.toggleTheme}
+                onClick={() => dispatch({ type: 'TOGGLE_THEME' })}
+              >
+                {state.theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+              </button>
+            )}
           </div>
-        </>
+        </header>
       )}
 
-      {errorMsg && <div className="error-banner">{errorMsg}</div>}
+      {state.errorMsg && <div className="error-banner">{state.errorMsg}</div>}
 
       <main className="workspace-main">
-        {sidebarOpen && !fullscreen && (
+        {state.sidebarOpen && !state.fullscreen && (
           <aside className="session-sidebar">
             <div className="sidebar-list">
-              {sessions.length === 0 ? (
+              {state.sessions.length === 0 ? (
                 <div style={{ padding: 18, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
                   {m.emptyTitle}
                 </div>
               ) : (
-                sessions.map((s) => {
-                  const selected = s.id === selectedSessionId;
+                state.sessions.map((s) => {
+                  const selected = s.id === state.selectedSessionId;
                   const active = s.status === 'RUNNING' || s.runningSubagentCount > 0;
                   const accent = sourceAccent(s.source);
                   return (
                     <div
                       key={s.id}
                       className={`session-item${selected ? ' selected' : ''}`}
-                      onClick={() => handleSelectSession(s.id)}
+                      onClick={() => dispatch({ type: 'SELECT_SESSION', sessionId: s.id })}
                     >
                       <div className="session-stripe" style={{ background: accent }} />
                       <div className="session-row-top">
@@ -573,7 +562,7 @@ export const App: React.FC = () => {
                           </span>
                         )}
                         <span className="session-time">
-                          {formatRelativeTime(s.updatedAtMs, lang)}
+                          {formatRelativeTime(s.updatedAtMs, state.lang)}
                         </span>
                       </div>
                     </div>
@@ -584,33 +573,68 @@ export const App: React.FC = () => {
           </aside>
         )}
 
-        <GraphCanvas
-          layout={graphResp?.layout ?? null}
-          rootNodeId={graphResp?.rootNodeId ?? ''}
-          selectedNodeId={selectedNodeId}
-          reverseTurns={Boolean(reverseTurns)}
-          fullscreen={fullscreen}
-          messages={m}
-          focusRequest={focusReq}
-          fitRequest={fitSeq}
-          resetViewRequest={resetViewSeq}
-          onSelectNode={(nodeId) => {
-            setSelectedNodeId(nodeId);
-            setDetailOpen(true);
-          }}
-          onToggleCollapse={handleToggleCollapse}
-          onToggleFullSteps={handleToggleFullSteps}
-          onExpandAll={handleExpandAll}
-          onSmartFold={handleSmartFold}
-          onToggleOrder={handleToggleOrder}
-          onToggleFullscreen={() => {
-            setFullscreen((f) => !f);
-            window.setTimeout(() => setFitSeq((n) => n + 1), 60);
-          }}
-          onScanNow={handleRefresh}
-        />
+        {state.viewMode === 'graph' && (
+          <GraphCanvas
+            layout={state.graphResp?.layout ?? null}
+            rootNodeId={state.graphResp?.rootNodeId ?? ''}
+            selectedNodeId={state.selectedNodeId}
+            reverseTurns={Boolean(state.reverseTurns)}
+            fullscreen={state.fullscreen}
+            filter={state.graphFilter}
+            messages={m}
+            focusRequest={state.focusReq}
+            fitRequest={state.fitSeq}
+            resetViewRequest={state.resetViewSeq}
+            onSelectNode={(nodeId) =>
+              dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
+            }
+            onToggleCollapse={handleToggleCollapse}
+            onToggleFullSteps={handleToggleFullSteps}
+            onExpandAll={handleExpandAll}
+            onSmartFold={handleSmartFold}
+            onToggleOrder={handleToggleOrder}
+            onToggleFullscreen={() => dispatch({ type: 'TOGGLE_FULLSCREEN' })}
+            onChangeFilter={(patch) => dispatch({ type: 'SET_GRAPH_FILTER', patch })}
+            onToggleCategory={(category) => dispatch({ type: 'SET_GRAPH_CATEGORY', category })}
+            onClearFilter={() => dispatch({ type: 'CLEAR_GRAPH_FILTER' })}
+            onScanNow={handleRefresh}
+          />
+        )}
 
-        {detailOpen && selectedNode && (
+        {state.viewMode === 'timeline' && (
+          <TimelineView
+            nodes={allNodes}
+            selectedNodeId={state.selectedNodeId}
+            messages={m}
+            onSelectNode={(nodeId) =>
+              dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
+            }
+          />
+        )}
+
+        {state.viewMode === 'stats' && (
+          <StatsView
+            nodes={allNodes}
+            messages={m}
+            onSelectNode={(nodeId) =>
+              dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
+            }
+          />
+        )}
+
+        {state.viewMode === 'conversation' && (
+          <ConversationView
+            nodes={allNodes}
+            reverseTurns={Boolean(state.reverseTurns)}
+            selectedNodeId={state.selectedNodeId}
+            messages={m}
+            onSelectNode={(nodeId) =>
+              dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
+            }
+          />
+        )}
+
+        {state.detailOpen && selectedNode && (
           <DetailDrawer
             node={selectedNode}
             messages={m}
@@ -618,20 +642,20 @@ export const App: React.FC = () => {
             onOpenFile={(path) => {
               transport?.openFileInHost?.(path);
             }}
-            onClose={() => setDetailOpen(false)}
+            onClose={() => dispatch({ type: 'CLOSE_DETAIL' })}
           />
         )}
       </main>
 
-      {syncModalOpen && (
+      {state.syncModalOpen && (
         <SyncModal
-          loading={syncLoading}
-          candidates={syncCandidates}
-          initialManualOnly={syncManualOnly}
+          loading={state.syncLoading}
+          candidates={state.syncCandidates}
+          initialManualOnly={state.syncManualOnly}
           showSourceFilters={showSourceFilters}
-          lang={lang}
+          lang={state.lang}
           messages={m}
-          onCancel={() => setSyncModalOpen(false)}
+          onCancel={() => dispatch({ type: 'CLOSE_SYNC_MODAL' })}
           onApply={handleApplySync}
         />
       )}

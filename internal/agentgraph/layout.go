@@ -11,6 +11,7 @@ const (
 	SpineCardWidth        = float32(340)
 	RootSessionCardHeight = float32(108)
 	TurnCardHeight        = float32(102)
+	EmptyTurnCardHeight   = float32(66)
 
 	StepCardWidth      = float32(398)
 	StepCardHeight     = float32(62)
@@ -20,7 +21,7 @@ const (
 	SubagentCardWidth  = float32(328)
 	SubagentCardHeight = float32(100)
 
-	SpineGapY     = float32(24)
+	SpineGapY     = float32(18)
 	BranchGapX    = float32(52)
 	StepGapY      = float32(8)
 	CanvasPadding = float32(28)
@@ -28,7 +29,7 @@ const (
 	MinZoom = float32(0.25)
 	MaxZoom = float32(2.20)
 
-	maxInlineStepsPerTurn = 10
+	maxInlineStepsPerTurn = 3
 )
 
 // NodeCardHeight returns the world-space card height for a node kind.
@@ -381,13 +382,17 @@ func LayoutWithOptions(graph SessionGraph, opts LayoutOptions) GraphLayout {
 					for _, st := range subTurns {
 						stSteps := stepsByTurn[st.NodeID]
 						stCollapsed := opts.Collapsed[st.NodeID]
-						addNode(st, nextX, tCursorY, SpineCardWidth, TurnCardHeight, depth+1, len(stSteps), len(stSteps), stCollapsed)
-						tpY := float32(math.Round(float64(tCursorY + 34)))
+						stH := TurnCardHeight
+						if len(stSteps) == 0 && len(subagentsByParent[st.NodeID]) == 0 {
+							stH = EmptyTurnCardHeight
+						}
+						addNode(st, nextX, tCursorY, SpineCardWidth, stH, depth+1, len(stSteps), len(stSteps), stCollapsed)
+						tpY := float32(math.Round(float64(tCursorY + min(float32(34), stH*0.5))))
 						tPorts = append(tPorts, struct {
 							id string
 							y  float32
 						}{id: st.NodeID, y: tpY})
-						tBottom := tCursorY + TurnCardHeight
+						tBottom := tCursorY + stH
 						if !stCollapsed && len(stSteps) > 0 {
 							bBot := placeStepBranch(st.NodeID, st.TurnNumber, stSteps, nextX+SpineCardWidth+BranchGapX, tCursorY, depth+2, nextX+SpineCardWidth, tpY)
 							if bBot > tBottom {
@@ -489,7 +494,11 @@ func LayoutWithOptions(graph SessionGraph, opts LayoutOptions) GraphLayout {
 		}
 
 		turnTopY := spineCursorY
-		addNode(turn, rootX, turnTopY, SpineCardWidth, TurnCardHeight, 0, len(turnSteps), descTotal, turnCollapsed)
+		turnH := TurnCardHeight
+		if len(turnSteps) == 0 && len(subagentsByParent[turn.NodeID]) == 0 {
+			turnH = EmptyTurnCardHeight
+		}
+		addNode(turn, rootX, turnTopY, SpineCardWidth, turnH, 0, len(turnSteps), descTotal, turnCollapsed)
 
 		// Sequential vertical spine line from previous card bottom to this Turn top
 		busLines = append(busLines, BusLine{
@@ -503,12 +512,12 @@ func LayoutWithOptions(graph SessionGraph, opts LayoutOptions) GraphLayout {
 			Arrow:    true,
 		})
 		prevSpineID = turn.NodeID
-		prevSpineBottom = turnTopY + TurnCardHeight
+		prevSpineBottom = turnTopY + turnH
 
-		turnBlockBottom := turnTopY + TurnCardHeight
+		turnBlockBottom := turnTopY + turnH
 		if !turnCollapsed && len(turnSteps) > 0 {
 			stepX := rootX + SpineCardWidth + BranchGapX
-			turnPortY := float32(math.Round(float64(turnTopY + 34)))
+			turnPortY := float32(math.Round(float64(turnTopY + min(float32(34), turnH*0.5))))
 			branchBot := placeStepBranch(turn.NodeID, turn.TurnNumber, turnSteps, stepX, turnTopY, 1, rootX+SpineCardWidth, turnPortY)
 			if branchBot > turnBlockBottom {
 				turnBlockBottom = branchBot
@@ -565,7 +574,7 @@ func buildDisplayStepSlice(ownerID string, turnNum int, steps []GraphNode, subag
 
 	keep := make([]bool, n)
 	for i := 0; i < n; i++ {
-		if i < 4 || i >= n-3 {
+		if i < 3 {
 			keep[i] = true
 			continue
 		}
