@@ -62,14 +62,14 @@ AgentTraceViewer/
 
 ### 3. 作为 DeepSeek DSH 原生侧边栏插件安装
 
-本机已构建过二进制后，直接将 `dsh-plugin/` 挂载到 DSH profile（默认仅同步展示 DSH 会话，数据隔离存放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配，完全不影响 Antigravity）：
+在任意目录克隆并构建后，将 `dsh-plugin/` 挂载到 DSH profile（默认仅同步展示 DSH 会话，数据隔离存放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配，完全不影响 Antigravity）：
 
 ```powershell
-# Web profile（CLI 管理）
-dsh plugin --profile web add link:E:/Projects/AI可视化工具/AgentTraceViewer/dsh-plugin
+# 在仓库根目录执行（Web profile，CLI 管理）
+dsh plugin --profile web add link:./dsh-plugin
 ```
 
-> **DSH Desktop 客户端**：`desktop` profile 由 DSH Electron 应用独占管理，CLI 会拒绝直接修改。请在 DSH 桌面端的「插件」页面中添加本地路径 `link:E:/Projects/AI可视化工具/AgentTraceViewer/dsh-plugin`（或直接添加 `E:/Projects/AI可视化工具/AgentTraceViewer/dsh-plugin`）。
+> **DSH Desktop 客户端**：`desktop` profile 由 DSH Electron 应用独占管理，CLI 会拒绝直接修改。请在 DSH 桌面端的「插件」页面中添加本地路径 `link:<你的仓库目录>/dsh-plugin`（如 `link:/path/to/AgentTraceViewer/dsh-plugin`）。
 
 安装后重启 DSH，点击左侧栏的 **Agent 图谱** 即可打开完整 4 视图画布。
 
