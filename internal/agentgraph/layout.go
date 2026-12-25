@@ -11,12 +11,12 @@ const (
 	SpineCardWidth        = float32(340)
 	RootSessionCardHeight = float32(108)
 	TurnCardHeight        = float32(102)
-	EmptyTurnCardHeight   = float32(66)
+	EmptyTurnCardHeight   = float32(76)
 
 	StepCardWidth      = float32(398)
-	StepCardHeight     = float32(62)
+	StepCardHeight     = float32(78)
 	StepMoreCardHeight = float32(38)
-	ServerOpCardHeight = float32(62)
+	ServerOpCardHeight = float32(78)
 
 	SubagentCardWidth  = float32(328)
 	SubagentCardHeight = float32(100)
