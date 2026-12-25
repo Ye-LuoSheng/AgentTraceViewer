@@ -477,13 +477,15 @@ func (ag *antigravitySyncer) parseSession(sessionID, transcriptPath string, file
 				})
 			}
 			if len(rec.ToolCalls) == 0 {
-				if rec.InputTokens > 0 || rec.OutputTokens > 0 || rec.CacheReadTokens > 0 {
+				replyPreview := TruncateRunes(strings.TrimSpace(rec.Content), 600)
+				if replyPreview != "" || rec.InputTokens > 0 || rec.OutputTokens > 0 || rec.CacheReadTokens > 0 {
 					events = append(events, Event{
 						DedupKey:        fmt.Sprintf("ag:%s:usage:%d", sessionID, step),
 						SessionID:       "ag:" + sessionID,
 						EventType:       EventTurnEnd,
 						TurnNum:         turn,
 						StepNum:         step,
+						StdoutPreview:   replyPreview,
 						InputTokens:     rec.InputTokens,
 						OutputTokens:    rec.OutputTokens,
 						CacheReadTokens: rec.CacheReadTokens,

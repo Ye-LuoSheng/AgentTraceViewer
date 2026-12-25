@@ -947,6 +947,7 @@ func (s *Store) BuildGraph(targetSessionID string) (SessionGraph, string, error)
 	type turnBucket struct {
 		turnNum      int
 		prompt       string
+		reply        string
 		startedAtMs  int64
 		endedAtMs    int64
 		inTokens     int
@@ -1015,6 +1016,9 @@ func (s *Store) BuildGraph(targetSessionID string) (SessionGraph, string, error)
 			case EventTurnEnd:
 				if ev.OccurredAtMs > b.endedAtMs {
 					b.endedAtMs = ev.OccurredAtMs
+				}
+				if ev.StdoutPreview != "" {
+					b.reply = ev.StdoutPreview
 				}
 			case EventToolCall:
 				stepSeq++
@@ -1200,7 +1204,7 @@ func (s *Store) BuildGraph(targetSessionID string) (SessionGraph, string, error)
 				DelegationDepth:  sess.DelegationDepth,
 				Title:            fmt.Sprintf("第 %d 轮对话", tn),
 				Subtitle:         SummarizeTurnActions(b.prompt, stepDescs),
-				PromptText:       TruncateRunes(b.prompt, 110),
+				PromptText:       TruncateRunes(b.prompt, 400),
 				ActionDigest:     SummarizeTurnActionCounts(stepDescs),
 				BadgeLabel:       fmt.Sprintf("第 %d 轮", tn),
 				PlainExplanation: turnExplain,
@@ -1209,7 +1213,7 @@ func (s *Store) BuildGraph(targetSessionID string) (SessionGraph, string, error)
 				Status:           turnStatus,
 				Cwd:              sess.Cwd,
 				HostID:           sess.HostID,
-				StdoutPreview:    b.prompt,
+				StdoutPreview:    b.reply,
 				DurationMs:       durationBetween(b.startedAtMs, b.endedAtMs),
 				StartedAtMs:      b.startedAtMs,
 				EndedAtMs:        b.endedAtMs,

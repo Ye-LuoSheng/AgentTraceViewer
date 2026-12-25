@@ -118,6 +118,16 @@ export interface Messages {
   convNoSteps: string;
   convUserPrompt: string;
   convStepsSummary: (n: number) => string;
+  convSearchPlaceholder: string;
+  convShowInternal: string;
+  convHideInternal: string;
+  convInternalGroup: (n: number) => string;
+  convAgentReply: string;
+  convFailedBanner: (count: number, detail: string) => string;
+  convViewDetail: string;
+  convTimeGapMin: (m: number) => string;
+  convTimeGapHour: (h: number, m: number) => string;
+  convRailTitle: string;
   minimapLabel: string;
   catCommand: string;
   catFileRead: string;
@@ -248,6 +258,16 @@ export const zhMessages: Messages = {
   convNoSteps: '无工具调用（直接回复）',
   convUserPrompt: '用户提问',
   convStepsSummary: (n) => `${n} 个工具步骤`,
+  convSearchPlaceholder: '搜索提问、回复或步骤…',
+  convShowInternal: '显示内部流程',
+  convHideInternal: '折叠内部流程',
+  convInternalGroup: (n) => `内部流程 ×${n}`,
+  convAgentReply: 'Agent 回复',
+  convFailedBanner: (count, detail) => `${count} 个步骤失败：${detail}`,
+  convViewDetail: '查看详情',
+  convTimeGapMin: (m) => `${m} 分钟后`,
+  convTimeGapHour: (h, m) => (m > 0 ? `${h} 小时 ${m} 分钟后` : `${h} 小时后`),
+  convRailTitle: '轮次导航',
   minimapLabel: '缩略图',
   catCommand: '终端命令',
   catFileRead: '读取文件',
@@ -378,6 +398,16 @@ export const enMessages: Messages = {
   convNoSteps: 'No tool calls (direct reply)',
   convUserPrompt: 'User Prompt',
   convStepsSummary: (n) => `${n} tool steps`,
+  convSearchPlaceholder: 'Search prompts, replies or steps…',
+  convShowInternal: 'Show internal',
+  convHideInternal: 'Hide internal',
+  convInternalGroup: (n) => `Internal workflow ×${n}`,
+  convAgentReply: 'Agent Reply',
+  convFailedBanner: (count, detail) => `${count} failed: ${detail}`,
+  convViewDetail: 'Details',
+  convTimeGapMin: (m) => `${m}m later`,
+  convTimeGapHour: (h, m) => (m > 0 ? `${h}h ${m}m later` : `${h}h later`),
+  convRailTitle: 'Turns',
   minimapLabel: 'Minimap',
   catCommand: 'Command',
   catFileRead: 'File Read',
