@@ -527,6 +527,8 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     }
 
     const childCountByOwner = new Map<string, number>();
+    const ownerHasLiveChild = new Map<string, boolean>();
+    const latestChildByOwner = new Map<string, { id: string; stepNum: number }>();
     let lastLiveSpineIdx = -1;
     let spineCount = 0;
     for (const bl of busLines) {
@@ -537,6 +539,31 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         spineCount++;
       } else if (bl.targetId !== '') {
         childCountByOwner.set(bl.ownerId, (childCountByOwner.get(bl.ownerId) ?? 0) + 1);
+        const ownerNode = nodeById.get(bl.ownerId)?.node;
+        const targetNode = nodeById.get(bl.targetId)?.node;
+        if (lod !== 'block' && hasRunning && ownerNode?.status === 'RUNNING') {
+          if (livePathSet.has(bl.targetId)) {
+            ownerHasLiveChild.set(bl.ownerId, true);
+          }
+          if (targetNode && targetNode.kind !== 'STEP_MORE') {
+            const cur = latestChildByOwner.get(bl.ownerId);
+            if (!cur || targetNode.stepNumber >= cur.stepNum) {
+              latestChildByOwner.set(bl.ownerId, {
+                id: bl.targetId,
+                stepNum: targetNode.stepNumber,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    const thinkingEdgeTargetSet = new Set<string>();
+    if (lod !== 'block' && hasRunning) {
+      for (const [ownerId, latest] of latestChildByOwner) {
+        if (!ownerHasLiveChild.get(ownerId)) {
+          thinkingEdgeTargetSet.add(latest.id);
+        }
       }
     }
 
@@ -656,10 +683,14 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
         d = `M ${sx.toFixed(1)} ${sy.toFixed(1)} L ${(bx - r).toFixed(1)} ${sy.toFixed(1)} Q ${bx.toFixed(1)} ${sy.toFixed(1)} ${bx.toFixed(1)} ${(sy + dir * r).toFixed(1)} L ${bx.toFixed(1)} ${(ty - dir * r).toFixed(1)} Q ${bx.toFixed(1)} ${ty.toFixed(1)} ${(bx + r).toFixed(1)} ${ty.toFixed(1)} L ${tx.toFixed(1)} ${ty.toFixed(1)}`;
       }
 
-      const isLive = lod !== 'block' && hasRunning && livePathSet.has(bl.targetId);
-      const flowColor =
-        targetAccentById.get(bl.targetId) ||
-        (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
+      const isDirectLive = lod !== 'block' && hasRunning && livePathSet.has(bl.targetId);
+      const isThinkingLive =
+        !isDirectLive && lod !== 'block' && hasRunning && thinkingEdgeTargetSet.has(bl.targetId);
+      const isLive = isDirectLive || isThinkingLive;
+      const flowColor = isThinkingLive
+        ? '#3b82f6'
+        : targetAccentById.get(bl.targetId) ||
+          (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
 
       edges.push({
         idx: i,

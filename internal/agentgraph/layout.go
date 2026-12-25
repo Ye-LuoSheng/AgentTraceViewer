@@ -574,7 +574,7 @@ func buildDisplayStepSlice(ownerID string, turnNum int, steps []GraphNode, subag
 
 	keep := make([]bool, n)
 	for i := 0; i < n; i++ {
-		if i < 3 {
+		if i < 3 || i == n-1 {
 			keep[i] = true
 			continue
 		}
