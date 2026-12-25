@@ -1,11 +1,11 @@
 <div align="center">
 
-<img alt="Agent Trace Viewer" src="./docs/assets/hero-light.svg" width="100%" />
+<img alt="Agent Trace Viewer" src="./docs/assets/en/hero-light.svg" width="100%" />
 
 <details>
   <summary>Dark</summary>
   <br />
-  <img alt="Agent Trace Viewer (dark)" src="./docs/assets/hero-dark.svg" width="100%" />
+  <img alt="Agent Trace Viewer (dark)" src="./docs/assets/en/hero-dark.svg" width="100%" />
 </details>
 
 <br />
@@ -51,22 +51,22 @@ Mockups with synthetic sample data.
 
 ### Graph and live updates
 
-<img alt="Live graph demo" src="./docs/assets/live-demo-light.svg" width="100%" />
+<img alt="Live graph demo" src="./docs/assets/en/live-demo-light.svg" width="100%" />
 
 <details>
   <summary>Dark</summary>
   <br />
-  <img alt="Live graph demo (dark)" src="./docs/assets/live-demo-dark.svg" width="100%" />
+  <img alt="Live graph demo (dark)" src="./docs/assets/en/live-demo-dark.svg" width="100%" />
 </details>
 
 ### Four views
 
-<img alt="Four views" src="./docs/assets/views-light.svg" width="100%" />
+<img alt="Four views" src="./docs/assets/en/views-light.svg" width="100%" />
 
 <details>
   <summary>Dark</summary>
   <br />
-  <img alt="Four views (dark)" src="./docs/assets/views-dark.svg" width="100%" />
+  <img alt="Four views (dark)" src="./docs/assets/en/views-dark.svg" width="100%" />
 </details>
 
 ## Supported clients
@@ -126,7 +126,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
   dsh plugin --profile web add link:./dsh-plugin
   ```
 
-  The `desktop` profile is managed by the Electron app, so the CLI refuses to edit it. Add `link:<your-repo-path>/dsh-plugin` on the Plugins page inside DSH Desktop. Restart DSH and click "Agent 图谱" in the sidebar.
+  The `desktop` profile is managed by the Electron app, so the CLI refuses to edit it. Add `link:<your-repo-path>/dsh-plugin` on the Plugins page inside DSH Desktop. Restart DSH and click "Agent Graph" in the sidebar.
 
 </details>
 
@@ -190,12 +190,12 @@ Shortcuts:
 
 ## Architecture
 
-<img alt="Architecture" src="./docs/assets/architecture-light.svg" width="100%" />
+<img alt="Architecture" src="./docs/assets/en/architecture-light.svg" width="100%" />
 
 <details>
   <summary>Dark</summary>
   <br />
-  <img alt="Architecture (dark)" src="./docs/assets/architecture-dark.svg" width="100%" />
+  <img alt="Architecture (dark)" src="./docs/assets/en/architecture-dark.svg" width="100%" />
 </details>
 
 ```text
