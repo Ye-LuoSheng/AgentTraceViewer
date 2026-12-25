@@ -3,22 +3,54 @@ import type {
   GetGraphResponse,
   GraphFilterState,
   ListSessionsResponse,
+  ResolvedTheme,
   Session,
   Source,
   StatusResponse,
   SyncCandidate,
+  ThemePreference,
   ToolCategoryValue,
   ViewMode,
 } from './types';
+
+const THEME_PREF_KEY = 'atv-theme-pref';
 
 function detectLang(locale?: string): Lang {
   const raw = (locale || (typeof navigator !== 'undefined' ? navigator.language : 'zh')).toLowerCase();
   return raw.startsWith('zh') ? 'zh' : 'en';
 }
 
+function detectSystemTheme(): ResolvedTheme {
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: light)').matches) {
+    return 'light';
+  }
+  return 'dark';
+}
+
+function loadThemePref(): ThemePreference {
+  try {
+    const raw = window.localStorage.getItem(THEME_PREF_KEY);
+    if (raw === 'auto' || raw === 'light' || raw === 'dark') {
+      return raw;
+    }
+  } catch {
+    // Ignore storage errors inside restricted iframes
+  }
+  return 'auto';
+}
+
+function saveThemePref(pref: ThemePreference): void {
+  try {
+    window.localStorage.setItem(THEME_PREF_KEY, pref);
+  } catch {
+    // Ignore storage errors inside restricted iframes
+  }
+}
+
 export interface AppState {
   lang: Lang;
-  theme: 'dark' | 'light';
+  themePref: ThemePreference;
+  hostTheme: ResolvedTheme;
   viewMode: ViewMode;
 
   sessions: Session[];
@@ -60,7 +92,8 @@ export interface AppState {
 
 export const initialAppState: AppState = {
   lang: detectLang(),
-  theme: 'dark',
+  themePref: loadThemePref(),
+  hostTheme: detectSystemTheme(),
   viewMode: 'graph',
 
   sessions: [],
@@ -103,8 +136,9 @@ export const initialAppState: AppState = {
 export type AppAction =
   | { type: 'SET_LANG'; lang: Lang }
   | { type: 'TOGGLE_LANG' }
-  | { type: 'SET_THEME'; theme: 'dark' | 'light' }
-  | { type: 'TOGGLE_THEME' }
+  | { type: 'SET_HOST_THEME'; theme: ResolvedTheme }
+  | { type: 'SET_THEME_PREF'; pref: ThemePreference }
+  | { type: 'CYCLE_THEME_PREF' }
   | { type: 'SET_VIEW_MODE'; viewMode: ViewMode }
   | { type: 'SET_SIDEBAR_OPEN'; open: boolean }
   | { type: 'TOGGLE_SIDEBAR' }
@@ -152,10 +186,17 @@ export function appReducer(state: AppState, action: AppAction): AppState {
       return { ...state, lang: action.lang };
     case 'TOGGLE_LANG':
       return { ...state, lang: state.lang === 'zh' ? 'en' : 'zh' };
-    case 'SET_THEME':
-      return { ...state, theme: action.theme };
-    case 'TOGGLE_THEME':
-      return { ...state, theme: state.theme === 'dark' ? 'light' : 'dark' };
+    case 'SET_HOST_THEME':
+      return { ...state, hostTheme: action.theme };
+    case 'SET_THEME_PREF':
+      saveThemePref(action.pref);
+      return { ...state, themePref: action.pref };
+    case 'CYCLE_THEME_PREF': {
+      const next: ThemePreference =
+        state.themePref === 'auto' ? 'dark' : state.themePref === 'dark' ? 'light' : 'auto';
+      saveThemePref(next);
+      return { ...state, themePref: next };
+    }
     case 'SET_VIEW_MODE':
       return { ...state, viewMode: action.viewMode };
     case 'SET_SIDEBAR_OPEN':

@@ -46,6 +46,49 @@
   --shadow-float: 0 6px 20px rgba(15, 23, 42, 0.12);
 }
 
+/* Explicit manual theme overrides bypass host-injected --color-* tokens so text/background stay legible */
+:root[data-theme-override='dark'] {
+  --bg-primary: #0f131a;
+  --bg-secondary: #161b24;
+  --bg-tertiary: #1d2430;
+  --bg-canvas: #0e1117;
+  --grid-dot: rgba(148, 163, 184, 0.14);
+  --card-bg: #151b26;
+  --card-session-bg: #161d2a;
+  --card-turn-bg: #141923;
+  --card-selected-bg: #1c2434;
+  --text-primary: #e6edf3;
+  --text-secondary: #9aa6b8;
+  --text-muted: #738096;
+  --border-primary: rgba(148, 163, 184, 0.18);
+  --border-strong: rgba(148, 163, 184, 0.32);
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-float: 0 6px 20px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme-override='light'] {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f4f6fa;
+  --bg-tertiary: #ebeff5;
+  --bg-canvas: #f6f8fc;
+  --grid-dot: rgba(71, 85, 105, 0.16);
+  --card-bg: #ffffff;
+  --card-session-bg: #ffffff;
+  --card-turn-bg: #fafbfd;
+  --card-selected-bg: #edf4ff;
+  --text-primary: #17202e;
+  --text-secondary: #3b475c;
+  --text-muted: #5b6980;
+  --border-primary: rgba(15, 23, 42, 0.15);
+  --border-strong: rgba(15, 23, 42, 0.26);
+  --accent: #2563eb;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --shadow-card: 0 1px 4px rgba(15, 23, 42, 0.08);
+  --shadow-float: 0 6px 20px rgba(15, 23, 42, 0.12);
+}
+
 * {
   box-sizing: border-box;
 }

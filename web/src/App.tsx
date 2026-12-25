@@ -5,6 +5,7 @@ import {
   GitBranch,
   ListFilter,
   MessageSquare,
+  Monitor,
   Moon,
   PanelLeft,
   RefreshCw,
@@ -39,9 +40,42 @@ export const App: React.FC = () => {
 
   const m = useMemo(() => getMessages(state.lang), [state.lang]);
 
+  const effectiveTheme = state.themePref === 'auto' ? state.hostTheme : state.themePref;
+
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', state.theme);
-  }, [state.theme]);
+    const root = document.documentElement;
+    root.setAttribute('data-theme', effectiveTheme);
+    if (state.themePref === 'auto') {
+      root.removeAttribute('data-theme-override');
+    } else {
+      root.setAttribute('data-theme-override', state.themePref);
+    }
+  }, [effectiveTheme, state.themePref]);
+
+  // Listen for live system color-scheme changes (standalone browser)
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: light)');
+    const onChange = (e: MediaQueryListEvent) => {
+      if (transport?.mode !== 'mcp-app') {
+        dispatch({ type: 'SET_HOST_THEME', theme: e.matches ? 'light' : 'dark' });
+      }
+    };
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, [transport?.mode]);
+
+  // Listen for live theme updates from DSH parent iframe
+  useEffect(() => {
+    const onMessage = (e: MessageEvent) => {
+      const data = e.data as { type?: string; theme?: string } | null;
+      if (data?.type === 'atv:host-theme' && (data.theme === 'light' || data.theme === 'dark')) {
+        dispatch({ type: 'SET_HOST_THEME', theme: data.theme });
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, []);
 
   useEffect(() => {
     const t = window.setTimeout(() => setDebouncedQuery(state.searchQuery), 180);
@@ -53,7 +87,7 @@ export const App: React.FC = () => {
     let active = true;
     initTransport({
       onThemeChange: (t) => {
-        if (active) dispatch({ type: 'SET_THEME', theme: t });
+        if (active) dispatch({ type: 'SET_HOST_THEME', theme: t });
       },
       onLocaleChange: (loc) => {
         if (active) dispatch({ type: 'SET_LANG', lang: detectLang(loc) });
@@ -92,7 +126,7 @@ export const App: React.FC = () => {
       const queryTheme = params.get('theme');
       const queryLang = params.get('lang');
       if (queryTheme === 'light' || queryTheme === 'dark') {
-        dispatch({ type: 'SET_THEME', theme: queryTheme });
+        dispatch({ type: 'SET_HOST_THEME', theme: queryTheme });
       }
       if (queryLang === 'zh' || queryLang === 'en') {
         dispatch({ type: 'SET_LANG', lang: queryLang });
@@ -502,15 +536,25 @@ export const App: React.FC = () => {
               {state.lang === 'zh' ? 'EN' : '中'}
             </button>
 
-            {transport?.mode !== 'mcp-app' && (
-              <button
-                className="icon-btn"
-                title={m.toggleTheme}
-                onClick={() => dispatch({ type: 'TOGGLE_THEME' })}
-              >
-                {state.theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-              </button>
-            )}
+            <button
+              className={`icon-btn${state.themePref !== 'auto' ? ' active' : ''}`}
+              title={
+                state.themePref === 'auto'
+                  ? m.themeAuto
+                  : state.themePref === 'dark'
+                    ? m.themeDark
+                    : m.themeLight
+              }
+              onClick={() => dispatch({ type: 'CYCLE_THEME_PREF' })}
+            >
+              {state.themePref === 'auto' ? (
+                <Monitor size={14} />
+              ) : state.themePref === 'dark' ? (
+                <Moon size={14} />
+              ) : (
+                <Sun size={14} />
+              )}
+            </button>
           </div>
         </header>
       )}

@@ -76,6 +76,9 @@ export interface Messages {
   modeMcp: string;
   modeHttp: string;
   toggleTheme: string;
+  themeAuto: string;
+  themeDark: string;
+  themeLight: string;
   kindSession: string;
   kindTurn: string;
   kindTool: string;
@@ -220,6 +223,9 @@ export const zhMessages: Messages = {
   modeMcp: 'MCP App',
   modeHttp: 'Web',
   toggleTheme: '切换主题',
+  themeAuto: '主题：跟随软件/系统（点击切换为深色）',
+  themeDark: '主题：深色（点击切换为浅色）',
+  themeLight: '主题：浅色（点击切换为跟随软件/系统）',
   kindSession: '会话',
   kindTurn: '轮次',
   kindTool: '工具步骤',
@@ -364,6 +370,9 @@ export const enMessages: Messages = {
   modeMcp: 'MCP App',
   modeHttp: 'Web',
   toggleTheme: 'Toggle theme',
+  themeAuto: 'Theme: Follow host/system (click for Dark)',
+  themeDark: 'Theme: Dark (click for Light)',
+  themeLight: 'Theme: Light (click for Follow host/system)',
   kindSession: 'Session',
   kindTurn: 'Turn',
   kindTool: 'Tool Step',

@@ -152,6 +152,8 @@ export interface GetGraphResponse {
 }
 
 export type ViewMode = 'graph' | 'timeline' | 'stats' | 'conversation';
+export type ThemePreference = 'auto' | 'light' | 'dark';
+export type ResolvedTheme = 'light' | 'dark';
 
 export interface GraphFilterState {
   keyword: string;
