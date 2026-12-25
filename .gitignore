@@ -2,6 +2,8 @@
 /bin/
 plugin/bin/*.exe
 plugin/bin/agent-trace-viewer
+dsh-plugin/bin/*.exe
+dsh-plugin/bin/agent-trace-viewer
 
 # Built single-file web bundle (generated via scripts/build.ps1 or web/ npm run build)
 internal/webui/dist/

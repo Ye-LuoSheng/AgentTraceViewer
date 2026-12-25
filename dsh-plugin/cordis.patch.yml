@@ -1,0 +1,3 @@
+- insert:
+    - id: agent-trace-viewer
+      name: dsh-agent-trace-viewer

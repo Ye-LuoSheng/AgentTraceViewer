@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
@@ -72,16 +73,16 @@ func runServe(args []string) error {
 	svc := api.NewService(engine, dbPath)
 	handler := api.NewHandler(svc, func() string { return webui.LoadHTML(*htmlPath) })
 
+	ln, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return fmt.Errorf("listen %s: %w", *addr, err)
+	}
 	srv := &http.Server{
-		Addr:              *addr,
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	url := "http://" + *addr
-	if strings.HasPrefix(*addr, ":") {
-		url = "http://127.0.0.1" + *addr
-	}
+	url := "http://" + ln.Addr().String()
 	log.Printf("Agent Trace Viewer listening at %s (db: %s)", url, dbPath)
 
 	if *openBrowser {
@@ -93,7 +94,7 @@ func runServe(args []string) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
 			errCh <- err
 		}
 		close(errCh)

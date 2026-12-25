@@ -215,6 +215,11 @@ function createHttpTransport(): TraceTransport {
 }
 
 export async function initTransport(callbacks: TransportCallbacks): Promise<TraceTransport> {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('embed') === 'dsh') {
+    return createHttpTransport();
+  }
+
   const isIframe = (() => {
     try {
       return window.parent !== window;

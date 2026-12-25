@@ -87,9 +87,19 @@ export const App: React.FC = () => {
       },
     }).then((t) => {
       if (!active) return;
+      const params = new URLSearchParams(window.location.search);
+      const embedMode = params.get('embed');
+      const queryTheme = params.get('theme');
+      const queryLang = params.get('lang');
+      if (queryTheme === 'light' || queryTheme === 'dark') {
+        dispatch({ type: 'SET_THEME', theme: queryTheme });
+      }
+      if (queryLang === 'zh' || queryLang === 'en') {
+        dispatch({ type: 'SET_LANG', lang: queryLang });
+      }
       setTransport(t);
-      // Hide duplicate left session sidebar inside MCP App hosts; keep open in standalone browser
-      dispatch({ type: 'SET_SIDEBAR_OPEN', open: t.mode === 'http' });
+      // Hide duplicate left session sidebar inside MCP App / DSH embedded hosts; keep open in standalone browser
+      dispatch({ type: 'SET_SIDEBAR_OPEN', open: t.mode === 'http' && embedMode !== 'dsh' });
     });
     return () => {
       active = false;

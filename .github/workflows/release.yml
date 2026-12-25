@@ -1,0 +1,42 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Build single-file web UI
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+      - name: Cross-compile binaries
+        run: |
+          mkdir -p dist
+          GOOS=windows GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-windows-amd64.exe ./cmd/agent-trace-viewer
+          GOOS=darwin  GOARCH=arm64 go build -trimpath -o dist/agent-trace-viewer-darwin-arm64 ./cmd/agent-trace-viewer
+          GOOS=darwin  GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-darwin-amd64 ./cmd/agent-trace-viewer
+          GOOS=linux   GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-linux-amd64 ./cmd/agent-trace-viewer
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
