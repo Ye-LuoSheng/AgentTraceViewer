@@ -418,6 +418,23 @@ func (s *Store) SetSyncAllAgents(enabled bool) error {
 	return err
 }
 
+// HasRunningSessions reports whether any persisted session is currently RUNNING.
+func (s *Store) HasRunningSessions() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil {
+		return false
+	}
+	var exists int
+	if s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM graph_sessions WHERE status = ?)`, StatusRunning).Scan(&exists) != nil {
+		return false
+	}
+	return exists == 1
+}
+
 // PinnedSyncIDs returns the set of explicitly selected root session IDs.
 func (s *Store) PinnedSyncIDs() map[string]bool {
 	out := make(map[string]bool)
@@ -1174,6 +1191,9 @@ func (s *Store) BuildGraph(targetSessionID string) (SessionGraph, string, error)
 					if effectivelyRunningSess[candChild] {
 						st.status = StatusRunning
 					}
+				}
+				if effectiveSessStatus != StatusRunning && strings.EqualFold(st.status, StatusRunning) {
+					st.status = StatusEnded
 				}
 				if strings.EqualFold(st.status, StatusRunning) {
 					turnHasRunningStep = true

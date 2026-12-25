@@ -183,8 +183,25 @@ func (e *Engine) loop() {
 
 	e.runSyncPass(true)
 
-	ticker := time.NewTicker(2 * time.Second)
-	defer ticker.Stop()
+	nextInterval := func() time.Duration {
+		if e.store != nil && e.store.HasRunningSessions() {
+			return 1 * time.Second
+		}
+		return 2500 * time.Millisecond
+	}
+
+	timer := time.NewTimer(nextInterval())
+	defer timer.Stop()
+
+	resetTimer := func() {
+		if !timer.Stop() {
+			select {
+			case <-timer.C:
+			default:
+			}
+		}
+		timer.Reset(nextInterval())
+	}
 
 	for {
 		select {
@@ -192,8 +209,10 @@ func (e *Engine) loop() {
 			return
 		case <-e.trigger:
 			e.runSyncPass(true)
-		case <-ticker.C:
+			resetTimer()
+		case <-timer.C:
 			e.runSyncPass(false)
+			timer.Reset(nextInterval())
 		}
 	}
 }

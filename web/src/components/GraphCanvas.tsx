@@ -5,7 +5,9 @@ import {
   Crosshair,
   Expand,
   FoldVertical,
+  Loader2,
   Maximize2,
+  Radio,
   Search,
   Shrink,
   UnfoldVertical,
@@ -13,6 +15,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { useLiveNow } from '../hooks/useLiveNow';
 import type { Messages } from '../i18n';
 import {
   ToolCategory,
@@ -119,7 +122,10 @@ function matchesFilter(node: GraphNode, filter: GraphFilterState): boolean {
         return false;
       }
     } else if (filter.category === ToolCategory.Subagent) {
-      if (node.category !== ToolCategory.Subagent && !(node.kind === 'SESSION' && node.delegationDepth > 0)) {
+      if (
+        node.category !== ToolCategory.Subagent &&
+        !(node.kind === 'SESSION' && node.delegationDepth > 0)
+      ) {
         return false;
       }
     } else if (node.category !== filter.category) {
@@ -163,6 +169,13 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
   const [hoveredNodeId, setHoveredNodeId] = useState('');
   const [dragging, setDragging] = useState(false);
   const [showHint, setShowHint] = useState(true);
+  const [followLive, setFollowLive] = useState(true);
+  const [enteringIds, setEnteringIds] = useState<Set<string>>(() => new Set());
+  const [flashMap, setFlashMap] = useState<Record<string, 'success' | 'fail'>>({});
+
+  const prevStatusRef = useRef<Map<string, string>>(new Map());
+  const prevSessionRootRef = useRef('');
+  const lastFollowedNodeRef = useRef('');
   const dragRef = useRef<{
     pointerId: number;
     startX: number;
@@ -173,6 +186,127 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
   } | null>(null);
 
   const hasFilter = Boolean(filter.keyword.trim() || filter.failedOnly || filter.category !== null);
+
+  const nodes = layout?.nodes ?? [];
+  const busLines = layout?.busLines ?? [];
+
+  // Derive live running paths & accents
+  const {
+    hasRunning,
+    liveNodeIds,
+    livePathSet,
+    liveParentSet,
+    targetAccentById,
+    latestRunningNodeId,
+    runningStepNumByTurn,
+  } = useMemo(() => {
+    const runningIds = new Set<string>();
+    const pathSet = new Set<string>();
+    const parentSet = new Set<string>();
+    const accentById = new Map<string, string>();
+    const parentById = new Map<string, string>();
+    const stepByTurn = new Map<string, number>();
+
+    let latestTool = '';
+    let latestTurn = '';
+    for (const pn of nodes) {
+      const n = pn.node;
+      accentById.set(n.nodeId, nodeAccent(n));
+      if (n.parentNodeId) parentById.set(n.nodeId, n.parentNodeId);
+      if (n.status === 'RUNNING') {
+        runningIds.add(n.nodeId);
+        if (n.kind === 'TOOL' || n.kind === 'SERVER_OP') {
+          latestTool = n.nodeId;
+          if (n.parentNodeId) {
+            const cur = stepByTurn.get(n.parentNodeId) ?? 0;
+            if (n.stepNumber > cur) stepByTurn.set(n.parentNodeId, n.stepNumber);
+          }
+        } else if (n.kind === 'TURN') {
+          latestTurn = n.nodeId;
+        }
+      }
+    }
+
+    // Walk ancestors of every running node so root -> turn -> step path animates continuously
+    for (const id of runningIds) {
+      let cur: string | undefined = id;
+      let guard = 0;
+      while (cur && guard < 16) {
+        pathSet.add(cur);
+        const parent = parentById.get(cur);
+        if (parent) parentSet.add(parent);
+        cur = parent;
+        guard++;
+      }
+    }
+
+    return {
+      hasRunning: runningIds.size > 0,
+      liveNodeIds: runningIds,
+      livePathSet: pathSet,
+      liveParentSet: parentSet,
+      targetAccentById: accentById,
+      latestRunningNodeId: latestTool || latestTurn || '',
+      runningStepNumByTurn: stepByTurn,
+    };
+  }, [nodes]);
+
+  const nowMs = useLiveNow(hasRunning);
+
+  // Track newly entered nodes & RUNNING -> SUCCESS/FAILED completion flashes
+  useEffect(() => {
+    if (!nodes.length) return;
+    if (prevSessionRootRef.current !== rootNodeId) {
+      prevSessionRootRef.current = rootNodeId;
+      const seed = new Map<string, string>();
+      for (const pn of nodes) seed.set(pn.node.nodeId, pn.node.status);
+      prevStatusRef.current = seed;
+      lastFollowedNodeRef.current = '';
+      setEnteringIds(new Set());
+      setFlashMap({});
+      return;
+    }
+
+    const prev = prevStatusRef.current;
+    const nextMap = new Map<string, string>();
+    const newlyAdded: string[] = [];
+    const flashed: Record<string, 'success' | 'fail'> = {};
+
+    for (const pn of nodes) {
+      const id = pn.node.nodeId;
+      const status = pn.node.status;
+      nextMap.set(id, status);
+      const oldStatus = prev.get(id);
+      if (oldStatus === undefined && pn.node.kind !== 'STEP_MORE') {
+        newlyAdded.push(id);
+      } else if (oldStatus === 'RUNNING' && status !== 'RUNNING') {
+        flashed[id] = isNodeFailed(pn.node) ? 'fail' : 'success';
+      }
+    }
+    prevStatusRef.current = nextMap;
+
+    let enterTimer: number | undefined;
+    let flashTimer: number | undefined;
+    if (newlyAdded.length > 0 && newlyAdded.length <= 12) {
+      setEnteringIds(new Set(newlyAdded));
+      enterTimer = window.setTimeout(() => setEnteringIds(new Set()), 360);
+    }
+    const flashKeys = Object.keys(flashed);
+    if (flashKeys.length > 0) {
+      setFlashMap((cur) => ({ ...cur, ...flashed }));
+      flashTimer = window.setTimeout(() => {
+        setFlashMap((cur) => {
+          const copy = { ...cur };
+          for (const k of flashKeys) delete copy[k];
+          return copy;
+        });
+      }, 900);
+    }
+    return () => {
+      if (enterTimer) window.clearTimeout(enterTimer);
+      if (flashTimer) window.clearTimeout(flashTimer);
+    };
+  }, [nodes, rootNodeId]);
 
   // Auto-hide interaction hint after 6 seconds
   useEffect(() => {
@@ -239,6 +373,14 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     },
     [layout, clampPan],
   );
+
+  // Auto-follow camera when enabled and active running step changes
+  useEffect(() => {
+    if (!followLive || !hasRunning || !latestRunningNodeId) return;
+    if (lastFollowedNodeRef.current === latestRunningNodeId) return;
+    lastFollowedNodeRef.current = latestRunningNodeId;
+    focusNode(latestRunningNodeId);
+  }, [followLive, hasRunning, latestRunningNodeId, focusNode]);
 
   // Reset to 100% reading viewport when switching sessions
   useEffect(() => {
@@ -331,7 +473,13 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     if (!st || st.pointerId !== e.pointerId) return;
     const dx = e.clientX - st.startX;
     const dy = e.clientY - st.startY;
-    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) st.moved = true;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
+      if (!st.moved && followLive && hasRunning) {
+        // Pause auto-follow as soon as the user manually pans the canvas
+        setFollowLive(false);
+      }
+      st.moved = true;
+    }
     setViewport((prev) => {
       const clamped = clampPan(st.origPanX + dx, st.origPanY + dy, prev.zoom);
       return { ...prev, panX: clamped.panX, panY: clamped.panY };
@@ -345,8 +493,6 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
     setDragging(false);
   };
 
-  const nodes = layout?.nodes ?? [];
-  const busLines = layout?.busLines ?? [];
   const vw = canvasSize.width || 2000;
   const vh = canvasSize.height || 1400;
   const z = viewport.zoom;
@@ -503,34 +649,80 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 matchedSet !== null &&
                 !matchedSet.has(bl.ownerId) &&
                 !matchedSet.has(bl.targetId);
+
+              const isLiveEdge =
+                lod !== 'block' &&
+                hasRunning &&
+                ((bl.targetId !== '' && livePathSet.has(bl.targetId)) ||
+                  (bl.targetId === '' && liveParentSet.has(bl.ownerId)));
+              const flowColor =
+                (bl.targetId && targetAccentById.get(bl.targetId)) ||
+                (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
+
               const { color, width, opacity } = edgeColor(bl, active, dimmed, z);
               const aw = Math.max(3.5, 4.5 * z);
               const ah = Math.max(4.0, 5.2 * z);
               const dotR = Math.max(2.2, 2.8 * z);
+              const segLen = Math.hypot(x2 - x1, y2 - y1);
               return (
                 <g key={idx} opacity={opacity}>
+                  {isLiveEdge && (
+                    <line
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke={flowColor}
+                      strokeWidth={width + 3}
+                      strokeOpacity={0.18}
+                      strokeLinecap="round"
+                    />
+                  )}
                   <line
                     x1={x1}
                     y1={y1}
                     x2={x2}
                     y2={y2}
-                    stroke={color}
-                    strokeWidth={width}
+                    stroke={isLiveEdge ? flowColor : color}
+                    strokeWidth={isLiveEdge ? Math.max(width, 2) : width}
                     strokeLinecap="round"
                   />
+                  {isLiveEdge && (
+                    <line
+                      className="edge-flow-dash"
+                      x1={x1}
+                      y1={y1}
+                      x2={x2}
+                      y2={y2}
+                      stroke="#ffffff"
+                      strokeOpacity={0.78}
+                      strokeWidth={Math.max(1.2, width * 0.72)}
+                      strokeDasharray="6 6"
+                      strokeLinecap="round"
+                    />
+                  )}
+                  {isLiveEdge && segLen >= 18 && bl.targetId !== '' && (
+                    <circle r={Math.max(2.8, 3.4 * z)} fill={flowColor}>
+                      <animateMotion
+                        dur="1.15s"
+                        repeatCount="indefinite"
+                        path={`M ${x1} ${y1} L ${x2} ${y2}`}
+                      />
+                    </circle>
+                  )}
                   {bl.arrow &&
                     z >= 0.42 &&
                     (bl.kind === 'SPINE' ? (
                       <polyline
                         points={`${x2 - aw},${y2 - ah - 1.5} ${x2},${y2 - 1.5} ${x2 + aw},${y2 - ah - 1.5}`}
                         fill="none"
-                        stroke={color}
+                        stroke={isLiveEdge ? flowColor : color}
                         strokeWidth={width}
                         strokeLinecap="round"
                         strokeLinejoin="round"
                       />
                     ) : (
-                      <circle cx={x2} cy={y2} r={dotR} fill={color} />
+                      <circle cx={x2} cy={y2} r={dotR} fill={isLiveEdge ? flowColor : color} />
                     ))}
                 </g>
               );
@@ -549,9 +741,13 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 width={width}
                 height={height}
                 lod={lod}
+                nowMs={nowMs}
+                runningStepNum={runningStepNumByTurn.get(pn.node.nodeId) ?? 0}
                 selected={pn.node.nodeId === selectedNodeId}
                 dimmed={matchedSet !== null && !matched}
                 highlighted={highlighted}
+                entering={enteringIds.has(pn.node.nodeId)}
+                flash={flashMap[pn.node.nodeId]}
                 messages={m}
                 onSelect={() => onSelectNode(pn.node.nodeId)}
                 onToggleCollapse={() => onToggleCollapse(pn.node.nodeId)}
@@ -634,6 +830,24 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
 
           {/* Compact icon-only floating controls (top-right) */}
           <div className="canvas-floating-bar">
+            {hasRunning && (
+              <>
+                <button
+                  className={`float-btn${followLive ? ' follow-active' : ''}`}
+                  title={followLive ? m.followLiveOn : m.followLive}
+                  onClick={() => {
+                    const next = !followLive;
+                    setFollowLive(next);
+                    if (next && latestRunningNodeId) {
+                      focusNode(latestRunningNodeId);
+                    }
+                  }}
+                >
+                  <Radio size={14} />
+                </button>
+                <div className="float-sep" />
+              </>
+            )}
             <button
               className="float-btn"
               title={m.zoomOut}
@@ -720,17 +934,19 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 {nodes.map((pn) => {
                   if (pn.node.kind === 'STEP_MORE') return null;
                   const acc = nodeAccent(pn.node);
+                  const isRun = liveNodeIds.has(pn.node.nodeId);
                   const dimmed = matchedSet !== null && !matchedSet.has(pn.node.nodeId);
                   return (
                     <rect
                       key={pn.node.nodeId}
+                      className={isRun ? 'minimap-running' : undefined}
                       x={minimap.offsetX + pn.x * minimap.scale}
                       y={minimap.offsetY + pn.y * minimap.scale}
                       width={Math.max(2, pn.width * minimap.scale)}
                       height={Math.max(2, pn.height * minimap.scale)}
                       rx={1.2}
                       fill={acc}
-                      opacity={dimmed ? 0.18 : 0.72}
+                      opacity={isRun ? 1 : dimmed ? 0.18 : 0.72}
                     />
                   );
                 })}
@@ -760,9 +976,13 @@ interface NodeCardProps {
   width: number;
   height: number;
   lod: 'full' | 'compact' | 'block';
+  nowMs: number;
+  runningStepNum: number;
   selected: boolean;
   dimmed: boolean;
   highlighted: boolean;
+  entering: boolean;
+  flash?: 'success' | 'fail';
   messages: Messages;
   onSelect: () => void;
   onToggleCollapse: () => void;
@@ -778,9 +998,13 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
     width,
     height,
     lod,
+    nowMs,
+    runningStepNum,
     selected,
     dimmed,
     highlighted,
+    entering,
+    flash,
     messages: m,
     onSelect,
     onToggleCollapse,
@@ -808,12 +1032,13 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
     const accent = nodeAccent(node);
     const failed = isNodeFailed(node);
     const running = node.status === 'RUNNING';
+    const extraCls = `${running ? ' is-running' : ''}${entering ? ' node-enter' : ''}${flash === 'success' ? ' flash-success' : flash === 'fail' ? ' flash-fail' : ''}`;
 
     // Block LOD (<60%): clean structural color block
     if (lod === 'block') {
       return (
         <div
-          className={`node-card lod-block kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}`}
+          className={`node-card lod-block kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
           title={node.title}
           style={
             {
@@ -838,17 +1063,22 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
       );
     }
 
-    const dur = formatDuration(node.durationMs);
+    const elapsedMs =
+      running && node.startedAtMs > 0 ? Math.max(0, nowMs - node.startedAtMs) : node.durationMs;
+    const dur = formatDuration(elapsedMs);
     const totalTokens = node.inputTokens + node.outputTokens;
-    const iconOnlyFooter = node.kind === 'SESSION'
-      ? `${node.turnCount}T · ${node.stepCount}S${node.subagentCount > 0 ? ` · ${node.subagentCount} sub` : ''}`
-      : node.actionDigest || '';
+    const iconOnlyFooter =
+      node.kind === 'TURN' && running && runningStepNum > 0
+        ? m.turnStepRunning(runningStepNum)
+        : node.kind === 'SESSION'
+          ? `${node.turnCount}T · ${node.stepCount}S${node.subagentCount > 0 ? ` · ${node.subagentCount} sub` : ''}`
+          : node.actionDigest || '';
 
     // Compact LOD (60%-90%): icon + title + status dot + branch toggle only
     if (lod === 'compact') {
       return (
         <div
-          className={`node-card lod-compact kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}`}
+          className={`node-card lod-compact kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
           title={node.plainExplanation || node.title}
           style={
             {
@@ -869,9 +1099,12 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
           <div className="node-stripe" style={{ background: accent }} />
           <div className="node-header" style={{ paddingRight: pn.childCount > 0 ? 34 : 0 }}>
             <span className="node-icon-badge" style={{ background: `${accent}20`, color: accent }}>
-              <NodeIcon node={node} size={13} />
+              {running ? (
+                <Loader2 size={12} className="spinning" />
+              ) : (
+                <NodeIcon node={node} size={13} />
+              )}
             </span>
-            {running && <span className="pulse-dot" />}
             <span className="node-title" style={{ fontSize: 12 }}>
               {node.title}
             </span>
@@ -892,10 +1125,10 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
       );
     }
 
-    // Full LOD (>=90%): deduplicated card with Lucide icon badge (no raw toolName)
+    // Full LOD (>=90%): deduplicated card with Lucide icon badge & live running feedback
     return (
       <div
-        className={`node-card lod-full kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}`}
+        className={`node-card lod-full kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
         title={node.plainExplanation || node.title}
         style={
           {
@@ -917,9 +1150,12 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
 
         <div className="node-header">
           <span className="node-icon-badge" style={{ background: `${accent}20`, color: accent }}>
-            <NodeIcon node={node} size={13} />
+            {running ? (
+              <Loader2 size={12} className="spinning" />
+            ) : (
+              <NodeIcon node={node} size={13} />
+            )}
           </span>
-          {running && <span className="pulse-dot" />}
           <span className="node-title">{node.title}</span>
         </div>
 
@@ -932,7 +1168,14 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
           style={{ paddingRight: pn.childCount > 0 ? 40 : 0 }}
         >
           <span className="node-footer-digest">{iconOnlyFooter}</span>
-          {dur && <span className="node-pill">{dur}</span>}
+          {running ? (
+            <span className="node-pill live">
+              <Loader2 size={10} className="spinning" />
+              {dur ? m.runningElapsed(dur) : m.statusRunning}
+            </span>
+          ) : (
+            dur && <span className="node-pill">{dur}</span>
+          )}
           {node.hasUsage && totalTokens > 0 && (
             <span className="node-pill">{formatTokens(totalTokens)} tok</span>
           )}

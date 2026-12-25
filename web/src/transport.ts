@@ -120,24 +120,34 @@ function createMcpTransport(app: App): TraceTransport {
     },
     subscribeRevision(cb) {
       let stopped = false;
-      let inFlight = false;
-      const timer = window.setInterval(async () => {
-        if (stopped || inFlight || document.visibilityState !== 'visible') return;
-        inFlight = true;
+      let timerId: number | null = null;
+      const schedule = (delayMs: number) => {
+        if (stopped) return;
+        timerId = window.setTimeout(tick, delayMs);
+      };
+      const tick = async () => {
+        if (stopped) return;
+        if (document.visibilityState !== 'visible') {
+          schedule(2500);
+          return;
+        }
+        let nextDelay = 2500;
         try {
           const res = await callApp<ListSessionsResponse>('app_list_sessions', { limit: 1 });
           if (!stopped && res) {
+            if (res.runningCount > 0) nextDelay = 1000;
             cb(res.revision, res.syncing);
           }
         } catch {
           // Ignore transient poll errors
         } finally {
-          inFlight = false;
+          schedule(nextDelay);
         }
-      }, 2500);
+      };
+      schedule(1200);
       return () => {
         stopped = true;
-        window.clearInterval(timer);
+        if (timerId !== null) window.clearTimeout(timerId);
       };
     },
   };

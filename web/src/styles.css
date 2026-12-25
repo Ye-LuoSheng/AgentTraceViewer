@@ -2212,3 +2212,178 @@ input {
     top: 44px;
   }
 }
+
+/* ============================================================
+   Live Data-Flow Animations & Step Transition Effects
+   ============================================================ */
+
+@keyframes edgeDashFlow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes cardBreathGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--node-accent, #3b82f6) 55%, transparent),
+      0 0 10px color-mix(in srgb, var(--node-accent, #3b82f6) 22%, transparent),
+      var(--shadow-card);
+  }
+  50% {
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--node-accent, #3b82f6) 85%, transparent),
+      0 0 18px color-mix(in srgb, var(--node-accent, #3b82f6) 36%, transparent),
+      var(--shadow-card);
+  }
+}
+
+@keyframes shimmerSweep {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes nodeEnterIn {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes flashSuccess {
+  0% {
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.9), 0 0 18px rgba(16, 185, 129, 0.45);
+    border-color: #10b981;
+  }
+  100% {
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@keyframes flashFail {
+  0% {
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.95), 0 0 18px rgba(239, 68, 68, 0.48);
+    border-color: #ef4444;
+  }
+  100% {
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@keyframes minimapPulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.edge-flow-dash {
+  animation: edgeDashFlow 0.85s linear infinite;
+}
+
+.node-card.is-running {
+  border-color: var(--node-accent, #3b82f6);
+  animation: cardBreathGlow 1.9s ease-in-out infinite;
+}
+
+.node-card.is-running:not(.lod-block)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--node-accent, #3b82f6) 16%, transparent) 50%,
+    transparent 100%
+  );
+  pointer-events: none;
+  animation: shimmerSweep 1.8s ease-in-out infinite;
+}
+
+.node-card.node-enter {
+  animation: nodeEnterIn 0.28s ease-out both;
+}
+
+.node-card.flash-success {
+  animation: flashSuccess 0.85s ease-out both;
+}
+
+.node-card.flash-fail {
+  animation: flashFail 0.85s ease-out both;
+}
+
+.node-pill.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--node-accent, #10b981);
+  background: color-mix(in srgb, var(--node-accent, #10b981) 14%, transparent);
+  font-weight: 600;
+}
+
+.minimap-running {
+  animation: minimapPulse 1.2s ease-in-out infinite;
+}
+
+.timeline-bar.running {
+  position: absolute;
+  overflow: hidden;
+}
+
+.timeline-bar.running::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  animation: shimmerSweep 1.4s linear infinite;
+}
+
+.conv-step-row.is-running {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.conv-step-row.is-running::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.14), transparent);
+  pointer-events: none;
+  animation: shimmerSweep 1.8s ease-in-out infinite;
+}
+
+.float-btn.follow-active {
+  background: var(--success-soft);
+  color: var(--success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-flow-dash,
+  .node-card.is-running,
+  .node-card.is-running::after,
+  .node-card.node-enter,
+  .node-card.flash-success,
+  .node-card.flash-fail,
+  .minimap-running,
+  .timeline-bar.running::after,
+  .conv-step-row.is-running::after,
+  .pulse-dot,
+  .spinning {
+    animation: none !important;
+  }
+}

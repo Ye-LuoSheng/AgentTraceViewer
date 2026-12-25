@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Clock } from 'lucide-react';
+import { useLiveNow } from '../hooks/useLiveNow';
 import type { Messages } from '../i18n';
 import {
   formatDuration,
@@ -32,6 +33,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 }) => {
   const [failedOnly, setFailedOnly] = useState(false);
   const [slowestFirst, setSlowestFirst] = useState(false);
+  const hasRunning = useMemo(
+    () => nodes.some((n) => n.status === 'RUNNING'),
+    [nodes],
+  );
+  const nowMs = useLiveNow(hasRunning);
 
   const { rows, totalSpanMs } = useMemo(() => {
     const actionable = nodes.filter((n) => n.kind === 'TURN' || n.kind === 'TOOL' || n.kind === 'SERVER_OP');
@@ -54,7 +60,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     let maxEnd = 0;
     for (const n of actionable) {
       if (n.startedAtMs > 0 && n.startedAtMs < minStart) minStart = n.startedAtMs;
-      const d = n.durationMs > 0 ? n.durationMs : 0;
+      const d =
+        n.status === 'RUNNING' && n.startedAtMs > 0
+          ? Math.max(n.durationMs > 0 ? n.durationMs : 0, nowMs - n.startedAtMs)
+          : n.durationMs > 0
+            ? n.durationMs
+            : 0;
       const end = n.endedAtMs > 0 ? n.endedAtMs : n.startedAtMs > 0 ? n.startedAtMs + d : 0;
       if (end > maxEnd) maxEnd = end;
     }
@@ -81,7 +92,12 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     }
 
     const pushNode = (n: GraphNode, depth: number) => {
-      const dur = n.durationMs > 0 ? n.durationMs : 0;
+      const dur =
+        n.status === 'RUNNING' && n.startedAtMs > 0
+          ? Math.max(n.durationMs > 0 ? n.durationMs : 0, nowMs - n.startedAtMs)
+          : n.durationMs > 0
+            ? n.durationMs
+            : 0;
       let offsetMs = cursor;
       if (hasTimestamps && n.startedAtMs > 0) {
         offsetMs = Math.max(0, n.startedAtMs - minStart);
@@ -111,7 +127,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
     const span = hasTimestamps ? Math.max(maxEnd - minStart, 1) : Math.max(cursor, 1);
     return { rows: built, totalSpanMs: span };
-  }, [nodes, failedOnly, slowestFirst]);
+  }, [nodes, failedOnly, slowestFirst, nowMs]);
 
   const ticks = useMemo(() => {
     return [0, 0.25, 0.5, 0.75, 1].map((p) => ({
@@ -192,7 +208,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                   </div>
                   <div className="timeline-track-col">
                     <div
-                      className="timeline-bar"
+                      className={`timeline-bar${node.status === 'RUNNING' ? ' running' : ''}`}
                       style={{
                         left: `${startPct}%`,
                         width: `${widthPct}%`,
@@ -202,7 +218,11 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                     />
                   </div>
                   <div className={`timeline-dur-col${failed ? ' fail' : ''}`}>
-                    {durationMs > 0 ? formatDuration(durationMs) : '—'}
+                    {node.status === 'RUNNING'
+                      ? formatDuration(durationMs) || m.statusRunning
+                      : durationMs > 0
+                        ? formatDuration(durationMs)
+                        : '—'}
                   </div>
                 </div>
               );

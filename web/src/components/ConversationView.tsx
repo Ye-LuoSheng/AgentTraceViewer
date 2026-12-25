@@ -4,11 +4,13 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
+  Loader2,
   Search,
   User,
   Workflow,
   X,
 } from 'lucide-react';
+import { useLiveNow } from '../hooks/useLiveNow';
 import type { Messages } from '../i18n';
 import {
   formatDuration,
@@ -137,6 +139,11 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const turnRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const hasRunning = useMemo(
+    () => nodes.some((n) => n.status === 'RUNNING'),
+    [nodes],
+  );
+  const nowMs = useLiveNow(hasRunning);
 
   const { allTurns, maxTokens, maxDurMs } = useMemo(() => {
     const list = nodes.filter((n) => n.kind === 'TURN');
@@ -239,15 +246,18 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   const renderSingleStep = (s: GraphNode) => {
     const acc = nodeAccent(s);
     const failed = isNodeFailed(s);
+    const running = s.status === 'RUNNING';
     const open = Boolean(inlineOpen[s.nodeId]);
     const internal = isInternalStep(s);
     const hasInline = Boolean(s.commandRaw || s.stdoutPreview || s.targetPath);
+    const stepDurMs =
+      running && s.startedAtMs > 0 ? Math.max(0, nowMs - s.startedAtMs) : s.durationMs;
 
     return (
       <div key={s.nodeId}>
         <button
           type="button"
-          className={`conv-step-row${selectedNodeId === s.nodeId ? ' selected' : ''}${failed ? ' failed' : ''}${internal ? ' internal' : ''}`}
+          className={`conv-step-row${selectedNodeId === s.nodeId ? ' selected' : ''}${failed ? ' failed' : ''}${internal ? ' internal' : ''}${running ? ' is-running' : ''}`}
           onClick={() => {
             if (hasInline) {
               toggleInline(s.nodeId);
@@ -263,11 +273,15 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
               <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
             ))}
           <span className="node-icon-badge sm" style={{ background: `${acc}20`, color: acc }}>
-            <NodeIcon node={s} size={11} />
+            {running ? <Loader2 size={11} className="spinning" /> : <NodeIcon node={s} size={11} />}
           </span>
           <span className="conv-step-title">{s.title}</span>
-          {s.durationMs > 0 && (
-            <span className="node-pill">{formatDuration(s.durationMs)}</span>
+          {running ? (
+            <span className="node-pill live">
+              {stepDurMs > 0 ? m.runningElapsed(formatDuration(stepDurMs)) : m.statusRunning}
+            </span>
+          ) : (
+            stepDurMs > 0 && <span className="node-pill">{formatDuration(stepDurMs)}</span>
           )}
           {failed && (
             <span className="node-pill fail">

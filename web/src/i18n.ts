@@ -129,6 +129,10 @@ export interface Messages {
   convTimeGapHour: (h: number, m: number) => string;
   convRailTitle: string;
   minimapLabel: string;
+  followLive: string;
+  followLiveOn: string;
+  runningElapsed: (dur: string) => string;
+  turnStepRunning: (n: number) => string;
   catCommand: string;
   catFileRead: string;
   catFileWrite: string;
@@ -269,6 +273,10 @@ export const zhMessages: Messages = {
   convTimeGapHour: (h, m) => (m > 0 ? `${h} 小时 ${m} 分钟后` : `${h} 小时后`),
   convRailTitle: '轮次导航',
   minimapLabel: '缩略图',
+  followLive: '跟随运行',
+  followLiveOn: '已开启镜头跟随（拖拽画布自动暂停）',
+  runningElapsed: (dur) => `运行中 ${dur}`,
+  turnStepRunning: (n) => `第 ${n} 步 · 运行中`,
   catCommand: '终端命令',
   catFileRead: '读取文件',
   catFileWrite: '写入文件',
@@ -409,6 +417,10 @@ export const enMessages: Messages = {
   convTimeGapHour: (h, m) => (m > 0 ? `${h}h ${m}m later` : `${h}h later`),
   convRailTitle: 'Turns',
   minimapLabel: 'Minimap',
+  followLive: 'Follow live',
+  followLiveOn: 'Auto-follow active (drag canvas to pause)',
+  runningElapsed: (dur) => `Running ${dur}`,
+  turnStepRunning: (n) => `Step ${n} · Running`,
   catCommand: 'Command',
   catFileRead: 'File Read',
   catFileWrite: 'File Write',
