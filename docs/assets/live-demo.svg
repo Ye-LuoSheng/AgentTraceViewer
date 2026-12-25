@@ -1,0 +1,349 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="Agent Trace Viewer live execution demo">
+  <defs>
+    <pattern id="canvasDots" width="22" height="22" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#94a3b8" fill-opacity="0.12"/>
+    </pattern>
+    <linearGradient id="cmdShimmer" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#6ee7b7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="winClip">
+      <rect width="1200" height="560" rx="16"/>
+    </clipPath>
+    <clipPath id="s4Clip">
+      <rect x="424" y="394" width="440" height="68" rx="10"/>
+    </clipPath>
+    <filter id="glowDot" x="-70%" y="-70%" width="240%" height="240%">
+      <feGaussianBlur stdDeviation="2.8" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <style>
+      .sans { font-family: -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', Helvetica, Arial, sans-serif; }
+      .mono { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+      @keyframes dashFlow {
+        to { stroke-dashoffset: -22; }
+      }
+      @keyframes blink {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.35; }
+      }
+      .edge-flow { stroke-dasharray: 6 5; animation: dashFlow 0.85s linear infinite; }
+      .blink-dot { animation: blink 1.2s ease-in-out infinite; }
+    </style>
+  </defs>
+
+  <g clip-path="url(#winClip)">
+    <!-- Canvas bg -->
+    <rect width="1200" height="560" fill="#0b1020"/>
+    <rect x="0" y="88" width="1200" height="472" fill="url(#canvasDots)"/>
+
+    <!-- Window chrome -->
+    <rect x="0" y="0" width="1200" height="40" fill="#0f172a"/>
+    <circle cx="24" cy="20" r="6" fill="#ef4444"/>
+    <circle cx="44" cy="20" r="6" fill="#f59e0b"/>
+    <circle cx="64" cy="20" r="6" fill="#22c55e"/>
+    <text x="600" y="24.5" text-anchor="middle" class="sans" font-size="13" font-weight="600" fill="#94a3b8">Agent Trace — 实时执行图谱演示</text>
+    <line x1="0" y1="40" x2="1200" y2="40" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- Single-row App Top Bar -->
+    <rect x="0" y="40" width="1200" height="48" fill="#111827"/>
+    <!-- Left controls -->
+    <rect x="18" y="52" width="24" height="24" rx="6" fill="#1e293b"/>
+    <rect x="23" y="57" width="4" height="14" rx="1" fill="#64748b"/>
+    <rect x="29" y="57" width="8" height="14" rx="1" fill="#334155"/>
+    <text x="52" y="68.5" class="sans" font-size="14" font-weight="700" fill="#f1f5f9">Agent 图谱</text>
+    <rect x="132" y="50" width="166" height="28" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+    <circle cx="146" cy="64" r="3.5" fill="#14b8a6"/>
+    <text x="156" y="68" class="sans" font-size="12" fill="#e2e8f0">重构支付模块 · 8T</text>
+    <path d="M282 62l3.5 3.5 3.5-3.5" fill="none" stroke="#64748b" stroke-width="1.4"/>
+
+    <!-- Center view tabs -->
+    <rect x="330" y="50" width="268" height="28" rx="8" fill="#0f172a" stroke="#1e293b" stroke-width="1"/>
+    <rect x="333" y="53" width="64" height="22" rx="6" fill="#1e3a8a" fill-opacity="0.7" stroke="#3b82f6" stroke-opacity="0.55" stroke-width="0.8"/>
+    <text x="365" y="68" text-anchor="middle" class="sans" font-size="12" font-weight="600" fill="#93c5fd">图谱</text>
+    <text x="430" y="68" text-anchor="middle" class="sans" font-size="12" fill="#94a3b8">时间线</text>
+    <text x="495" y="68" text-anchor="middle" class="sans" font-size="12" fill="#94a3b8">统计</text>
+    <text x="562" y="68" text-anchor="middle" class="sans" font-size="12" fill="#94a3b8">对话流</text>
+
+    <!-- Right status & toggles -->
+    <rect x="828" y="51" width="96" height="26" rx="13" fill="#064e3b" fill-opacity="0.55" stroke="#10b981" stroke-opacity="0.5" stroke-width="1"/>
+    <circle cx="842" cy="64" r="3.5" fill="#34d399" class="blink-dot"/>
+    <text x="852" y="68" class="sans" font-size="11.5" font-weight="600" fill="#6ee7b7">1 个运行中</text>
+
+    <rect x="936" y="51" width="126" height="26" rx="13" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+    <rect x="942" y="56" width="26" height="16" rx="8" fill="#1e293b"/>
+    <circle cx="950" cy="64" r="5" fill="#64748b"/>
+    <text x="975" y="68" class="sans" font-size="11" fill="#94a3b8">同步全部 Agent</text>
+
+    <rect x="1074" y="51" width="52" height="26" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+    <text x="1100" y="68" text-anchor="middle" class="sans" font-size="11" fill="#cbd5e1">跟随</text>
+    <rect x="1136" y="51" width="24" height="26" rx="7" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+    <circle cx="1148" cy="64" r="5" fill="none" stroke="#94a3b8" stroke-width="1.3"/>
+    <rect x="1166" y="51" width="22" height="26" rx="7" fill="#1d4ed8"/>
+    <text x="1177" y="68" text-anchor="middle" class="mono" font-size="10" font-weight="700" fill="#fff">EN</text>
+    <line x1="0" y1="88" x2="1200" y2="88" stroke="#1e293b" stroke-width="1"/>
+
+    <!-- In-canvas search/filter strip -->
+    <g transform="translate(24, 102)">
+      <rect x="0" y="0" width="166" height="28" rx="7" fill="#111827" stroke="#334155" stroke-width="1"/>
+      <circle cx="15" cy="14" r="4.5" fill="none" stroke="#64748b" stroke-width="1.3"/>
+      <text x="27" y="18" class="sans" font-size="11.5" fill="#64748b">高亮节点...</text>
+      <rect x="176" y="0" width="54" height="28" rx="7" fill="#111827" stroke="#334155" stroke-width="1"/>
+      <text x="203" y="18" text-anchor="middle" class="sans" font-size="11.5" fill="#cbd5e1">仅失败</text>
+      <rect x="236" y="0" width="46" height="28" rx="7" fill="#111827" stroke="#10b981" stroke-opacity="0.45" stroke-width="1"/>
+      <text x="259" y="18" text-anchor="middle" class="sans" font-size="11.5" fill="#6ee7b7">命令</text>
+      <rect x="288" y="0" width="54" height="28" rx="7" fill="#111827" stroke="#f59e0b" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="315" y="18" text-anchor="middle" class="sans" font-size="11.5" fill="#fcd34d">写文件</text>
+      <rect x="348" y="0" width="50" height="28" rx="7" fill="#111827" stroke="#38bdf8" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="373" y="18" text-anchor="middle" class="sans" font-size="11.5" fill="#7dd3fc">读/搜</text>
+      <rect x="404" y="0" width="54" height="28" rx="7" fill="#111827" stroke="#a855f7" stroke-opacity="0.4" stroke-width="1"/>
+      <text x="431" y="18" text-anchor="middle" class="sans" font-size="11.5" fill="#d8b4fe">子代理</text>
+    </g>
+
+    <!-- Zoom bar top-right -->
+    <g transform="translate(1038, 102)">
+      <rect x="0" y="0" width="138" height="28" rx="7" fill="#111827" stroke="#334155" stroke-width="1"/>
+      <text x="18" y="18.5" text-anchor="middle" class="mono" font-size="13" fill="#94a3b8">-</text>
+      <text x="58" y="18" text-anchor="middle" class="mono" font-size="11.5" fill="#e2e8f0">100%</text>
+      <text x="96" y="18.5" text-anchor="middle" class="mono" font-size="13" fill="#94a3b8">+</text>
+      <circle cx="120" cy="14" r="5" fill="none" stroke="#10b981" stroke-width="1.3"/>
+      <circle cx="120" cy="14" r="1.8" fill="#10b981"/>
+    </g>
+
+    <!-- Spine Root -> Turn -->
+    <path d="M 204 236 L 204 278" fill="none" stroke="#3b82f6" stroke-width="2" class="edge-flow"/>
+    <circle r="3.5" fill="#60a5fa" filter="url(#glowDot)">
+      <animateMotion dur="1.3s" repeatCount="indefinite" path="M 204 236 L 204 278"/>
+    </circle>
+
+    <!-- Root Session Card -->
+    <g>
+      <rect x="78" y="170" width="252" height="66" rx="10" fill="#111827" stroke="#14b8a6" stroke-opacity="0.55" stroke-width="1.2"/>
+      <rect x="78" y="182" width="3.5" height="42" rx="1.75" fill="#14b8a6"/>
+      <rect x="92" y="183" width="44" height="17" rx="4" fill="#14b8a6" fill-opacity="0.18"/>
+      <text x="114" y="195" text-anchor="middle" class="sans" font-size="10.5" font-weight="600" fill="#2dd4bf">根会话</text>
+      <text x="144" y="196" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">重构支付模块</text>
+      <text x="92" y="220" class="mono" font-size="11" fill="#94a3b8">Antigravity · 8T · 42S · 128k tok</text>
+    </g>
+
+    <!-- Turn T8 Card -->
+    <g>
+      <rect x="78" y="278" width="252" height="106" rx="10" fill="#111827" stroke="#3b82f6" stroke-width="1.8">
+        <animate attributeName="stroke-opacity" values="0.5;1;0.5" dur="1.8s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="78" y="291" width="3.5" height="80" rx="1.75" fill="#3b82f6"/>
+      <rect x="92" y="292" width="28" height="18" rx="4" fill="#3b82f6" fill-opacity="0.22"/>
+      <text x="106" y="305" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#60a5fa">T8</text>
+      <text x="128" y="305.5" class="sans" font-size="13.5" font-weight="700" fill="#f1f5f9">第 8 轮对话</text>
+      <text x="92" y="330" class="sans" font-size="12" fill="#cbd5e1">修复结账并发扣款并执行构建</text>
+      <text x="92" y="351" class="sans" font-size="11" fill="#64748b">4 个步骤 · 读/写/子代理/命令</text>
+      <rect x="92" y="360" width="84" height="16" rx="8" fill="#3b82f6" fill-opacity="0.16"/>
+      <circle cx="102" cy="368" r="2.8" fill="#60a5fa" class="blink-dot"/>
+      <text x="110" y="371.5" class="sans" font-size="10" font-weight="600" fill="#93c5fd">执行追踪中</text>
+      <circle cx="330" cy="331" r="4" fill="#3b82f6"/>
+    </g>
+
+    <!-- Dynamic Edge 1: Turn -> Step 1 (sky) -->
+    <g>
+      <path d="M 330 331 C 378 331 378 176 424 176" fill="none" stroke="#334155" stroke-width="1.6"/>
+      <path d="M 330 331 C 378 331 378 176 424 176" fill="none" stroke="#38bdf8" stroke-width="2.2" class="edge-flow" opacity="0">
+        <animate attributeName="opacity" values="1;1;0;0;0" keyTimes="0;0.2;0.22;0.98;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <circle r="4.2" fill="#38bdf8" filter="url(#glowDot)" opacity="0">
+        <animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.19;0.21;1" dur="8s" repeatCount="indefinite"/>
+        <animateMotion dur="0.9s" repeatCount="indefinite" path="M 330 331 C 378 331 378 176 424 176"/>
+      </circle>
+    </g>
+
+    <!-- Dynamic Edge 2: Turn -> Step 2 (amber) -->
+    <g>
+      <path d="M 330 331 C 378 331 378 260 424 260" fill="none" stroke="#334155" stroke-width="1.6" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.22;0.25;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 330 331 C 378 331 378 260 424 260" fill="none" stroke="#f59e0b" stroke-width="2.2" class="edge-flow" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.22;0.24;0.43;0.45;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <circle r="4.2" fill="#fbbf24" filter="url(#glowDot)" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.22;0.24;0.43;0.45;1" dur="8s" repeatCount="indefinite"/>
+        <animateMotion dur="0.9s" repeatCount="indefinite" path="M 330 331 C 378 331 378 260 424 260"/>
+      </circle>
+    </g>
+
+    <!-- Dynamic Edge 3: Turn -> Step 3 (purple) -->
+    <g>
+      <path d="M 330 331 C 378 331 378 344 424 344" fill="none" stroke="#334155" stroke-width="1.6" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.45;0.48;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 330 331 C 378 331 378 344 424 344" fill="none" stroke="#a855f7" stroke-width="2.2" class="edge-flow" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.45;0.47;0.66;0.68;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <circle r="4.2" fill="#c084fc" filter="url(#glowDot)" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1;0;0" keyTimes="0;0.45;0.47;0.66;0.68;1" dur="8s" repeatCount="indefinite"/>
+        <animateMotion dur="0.9s" repeatCount="indefinite" path="M 330 331 C 378 331 378 344 424 344"/>
+      </circle>
+    </g>
+
+    <!-- Dynamic Edge 4: Turn -> Step 4 (green) -->
+    <g>
+      <path d="M 330 331 C 378 331 378 428 424 428" fill="none" stroke="#334155" stroke-width="1.6" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.68;0.7;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <path d="M 330 331 C 378 331 378 428 424 428" fill="none" stroke="#10b981" stroke-width="2.2" class="edge-flow" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.67;0.69;1" dur="8s" repeatCount="indefinite"/>
+      </path>
+      <circle r="4.5" fill="#34d399" filter="url(#glowDot)" opacity="0">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.67;0.69;1" dur="8s" repeatCount="indefinite"/>
+        <animateMotion dur="1.1s" repeatCount="indefinite" path="M 330 331 C 378 331 378 428 424 428"/>
+      </circle>
+    </g>
+
+    <!-- Step 1: Read checkout.ts (0s - 1.7s active, then completed flash) -->
+    <g>
+      <animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.04;0.96;1" dur="8s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 10;0 0;0 0" keyTimes="0;0.05;1" dur="8s" repeatCount="indefinite"/>
+      <rect x="424" y="142" width="440" height="68" rx="10" fill="#111827" stroke="#334155" stroke-width="1.4">
+        <animate attributeName="stroke" values="#38bdf8;#38bdf8;#10b981;#334155;#334155" keyTimes="0;0.19;0.22;0.30;1" dur="8s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="424" y="153" width="3.5" height="46" rx="1.75" fill="#38bdf8"/>
+      <rect x="440" y="155" width="22" height="18" rx="4" fill="#38bdf8" fill-opacity="0.18"/>
+      <path d="M447 159h5l3 3v7h-8v-10z" fill="none" stroke="#38bdf8" stroke-width="1.2"/>
+      <text x="470" y="169" class="sans" font-size="13" font-weight="700" fill="#f1f5f9">读取 · checkout.ts</text>
+      <text x="440" y="193" class="mono" font-size="11" fill="#64748b">src/pay/checkout.ts</text>
+      <text x="846" y="193" text-anchor="end" class="mono" font-size="11" fill="#6ee7b7">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.2;0.23;1" dur="8s" repeatCount="indefinite"/>
+        已完成 · 0.8s · 2.4k tok
+      </text>
+      <circle cx="424" cy="176" r="3" fill="#38bdf8"/>
+    </g>
+
+    <!-- Step 2: Write checkout.ts (1.8s - 3.5s active) -->
+    <g>
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.22;0.26;0.96;1" dur="8s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.22;0.27;1" dur="8s" repeatCount="indefinite"/>
+      <rect x="424" y="226" width="440" height="68" rx="10" fill="#111827" stroke="#334155" stroke-width="1.4">
+        <animate attributeName="stroke" values="#f59e0b;#f59e0b;#10b981;#334155;#334155" keyTimes="0;0.42;0.45;0.54;1" dur="8s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="424" y="237" width="3.5" height="46" rx="1.75" fill="#f59e0b"/>
+      <rect x="440" y="239" width="22" height="18" rx="4" fill="#f59e0b" fill-opacity="0.18"/>
+      <path d="M447 252l7-7 2 2-7 7h-2v-2z" fill="#fbbf24"/>
+      <text x="470" y="253" class="sans" font-size="13" font-weight="700" fill="#f1f5f9">写入 · checkout.ts</text>
+      <text x="440" y="277" class="mono" font-size="11" fill="#64748b">添加事务锁与幂等校验逻辑</text>
+      <text x="846" y="277" text-anchor="end" class="mono" font-size="11" fill="#6ee7b7">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.44;0.47;1" dur="8s" repeatCount="indefinite"/>
+        已完成 · 1.5s · 5.2k tok
+      </text>
+      <circle cx="424" cy="260" r="3" fill="#f59e0b"/>
+    </g>
+
+    <!-- Step 3: Subagent review (3.6s - 5.3s active) -->
+    <g>
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.45;0.49;0.96;1" dur="8s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.45;0.50;1" dur="8s" repeatCount="indefinite"/>
+      <rect x="424" y="310" width="440" height="68" rx="10" fill="#111827" stroke="#334155" stroke-width="1.4">
+        <animate attributeName="stroke" values="#a855f7;#a855f7;#10b981;#334155;#334155" keyTimes="0;0.65;0.68;0.76;1" dur="8s" repeatCount="indefinite"/>
+      </rect>
+      <rect x="424" y="321" width="3.5" height="46" rx="1.75" fill="#a855f7"/>
+      <rect x="440" y="323" width="22" height="18" rx="4" fill="#a855f7" fill-opacity="0.18"/>
+      <circle cx="447" cy="332" r="2.2" fill="#c084fc"/>
+      <circle cx="455" cy="329" r="2" fill="#c084fc"/>
+      <circle cx="455" cy="335" r="2" fill="#c084fc"/>
+      <text x="470" y="337" class="sans" font-size="13" font-weight="700" fill="#f1f5f9">子代理 · 并发路径审查</text>
+      <text x="440" y="361" class="mono" font-size="11" fill="#64748b">只读检查锁粒度与回滚分支</text>
+      <text x="846" y="361" text-anchor="end" class="mono" font-size="11" fill="#6ee7b7">
+        <animate attributeName="opacity" values="0;0;1;1" keyTimes="0;0.67;0.70;1" dur="8s" repeatCount="indefinite"/>
+        已完成 · 2.3s · 8.1k tok
+      </text>
+      <circle cx="424" cy="344" r="3" fill="#a855f7"/>
+    </g>
+
+    <!-- Step 4: Command running (5.4s - 8.0s active with shimmer) -->
+    <g>
+      <animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.68;0.72;0.96;1" dur="8s" repeatCount="indefinite"/>
+      <animateTransform attributeName="transform" type="translate" values="0 10;0 10;0 0;0 0" keyTimes="0;0.68;0.73;1" dur="8s" repeatCount="indefinite"/>
+      <rect x="424" y="394" width="440" height="68" rx="10" fill="#111827" stroke="#10b981" stroke-width="1.8">
+        <animate attributeName="stroke-opacity" values="0.5;1;0.5" dur="1.6s" repeatCount="indefinite"/>
+      </rect>
+      <g clip-path="url(#s4Clip)">
+        <rect x="300" y="394" width="120" height="68" fill="url(#cmdShimmer)">
+          <animateTransform attributeName="transform" type="translate" from="0 0" to="680 0" dur="1.8s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <rect x="424" y="405" width="3.5" height="46" rx="1.75" fill="#10b981"/>
+      <rect x="440" y="407" width="22" height="18" rx="4" fill="#10b981" fill-opacity="0.18"/>
+      <text x="451" y="420" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#34d399">&gt;_</text>
+      <text x="470" y="421" class="sans" font-size="13" font-weight="700" fill="#f1f5f9">执行终端命令 · npm run build</text>
+      <text x="440" y="445" class="mono" font-size="11" fill="#94a3b8">编译 TypeScript 与 Go 单文件二进制</text>
+      <rect x="756" y="432" width="90" height="18" rx="9" fill="#064e3b" fill-opacity="0.7" stroke="#10b981" stroke-opacity="0.45" stroke-width="0.8"/>
+      <circle cx="768" cy="441" r="3" fill="#34d399" class="blink-dot"/>
+      <text x="776" y="445" class="sans" font-size="10.5" font-weight="600" fill="#6ee7b7">运行中...</text>
+      <circle cx="424" cy="428" r="3.5" fill="#10b981"/>
+    </g>
+
+    <!-- Right-side Live Inspector Card -->
+    <g transform="translate(914, 152)">
+      <rect x="0" y="0" width="256" height="224" rx="12" fill="#0f172a" fill-opacity="0.92" stroke="#1e293b" stroke-width="1"/>
+      <text x="16" y="28" class="sans" font-size="12.5" font-weight="700" fill="#f1f5f9">实时步骤详情</text>
+      <rect x="194" y="13" width="46" height="18" rx="9" fill="#10b981" fill-opacity="0.16"/>
+      <text x="217" y="26" text-anchor="middle" class="mono" font-size="10" font-weight="600" fill="#6ee7b7">LIVE</text>
+      <line x1="0" y1="42" x2="256" y2="42" stroke="#1e293b" stroke-width="1"/>
+
+      <text x="16" y="68" class="sans" font-size="11" fill="#64748b">当前轮次</text>
+      <text x="240" y="68" text-anchor="end" class="mono" font-size="11.5" fill="#e2e8f0">T8 · 第 8 轮</text>
+      <text x="16" y="94" class="sans" font-size="11" fill="#64748b">同步通道</text>
+      <text x="240" y="94" text-anchor="end" class="mono" font-size="11.5" fill="#34d399">SSE · 1s 自适应</text>
+      <text x="16" y="120" class="sans" font-size="11" fill="#64748b">镜头跟随</text>
+      <text x="240" y="120" text-anchor="end" class="sans" font-size="11.5" fill="#93c5fd">开启（拖拽暂停）</text>
+      <text x="16" y="146" class="sans" font-size="11" fill="#64748b">动效等级</text>
+      <text x="240" y="146" text-anchor="end" class="mono" font-size="11.5" fill="#e2e8f0">LOD ≥ 90% 完整</text>
+
+      <line x1="16" y1="164" x2="240" y2="164" stroke="#1e293b" stroke-width="1"/>
+      <text x="16" y="186" class="mono" font-size="10.5" fill="#64748b">缩放自适应：</text>
+      <rect x="16" y="196" width="66" height="14" rx="4" fill="#1e3a8a" fill-opacity="0.5"/>
+      <text x="49" y="206.5" text-anchor="middle" class="mono" font-size="9.5" fill="#93c5fd">≥90% 卡片</text>
+      <rect x="88" y="196" width="72" height="14" rx="4" fill="#1e293b"/>
+      <text x="124" y="206.5" text-anchor="middle" class="mono" font-size="9.5" fill="#cbd5e1">60-90% 标题</text>
+      <rect x="166" y="196" width="74" height="14" rx="4" fill="#1e293b"/>
+      <text x="203" y="206.5" text-anchor="middle" class="mono" font-size="9.5" fill="#94a3b8">&lt;60% 色块</text>
+    </g>
+
+    <!-- Bottom-left floating toolbar -->
+    <g transform="translate(24, 502)">
+      <rect x="0" y="0" width="248" height="36" rx="10" fill="#111827" fill-opacity="0.94" stroke="#334155" stroke-width="1"/>
+      <text x="24" y="22.5" text-anchor="middle" class="mono" font-size="12" fill="#94a3b8">Q</text>
+      <text x="58" y="22.5" text-anchor="middle" class="sans" font-size="11" fill="#cbd5e1">全图</text>
+      <text x="98" y="22.5" text-anchor="middle" class="sans" font-size="11" fill="#cbd5e1">根</text>
+      <text x="136" y="22.5" text-anchor="middle" class="sans" font-size="11" fill="#cbd5e1">折叠</text>
+      <text x="176" y="22.5" text-anchor="middle" class="sans" font-size="11" fill="#cbd5e1">倒序</text>
+      <rect x="204" y="8" width="32" height="20" rx="5" fill="#064e3b" stroke="#10b981" stroke-opacity="0.5" stroke-width="0.8"/>
+      <circle cx="220" cy="18" r="3.5" fill="#34d399" class="blink-dot"/>
+    </g>
+
+    <!-- Bottom-right Minimap -->
+    <g transform="translate(976, 428)">
+      <rect x="0" y="0" width="194" height="110" rx="10" fill="#0f172a" fill-opacity="0.94" stroke="#334155" stroke-width="1"/>
+      <text x="12" y="18" class="mono" font-size="9.5" fill="#64748b">MINIMAP</text>
+      <!-- Mini nodes -->
+      <rect x="24" y="30" width="32" height="8" rx="2" fill="#14b8a6"/>
+      <rect x="24" y="44" width="32" height="12" rx="2" fill="#3b82f6"/>
+      <rect x="24" y="64" width="32" height="10" rx="2" fill="#475569"/>
+      <rect x="24" y="80" width="32" height="10" rx="2" fill="#475569"/>
+
+      <rect x="70" y="30" width="60" height="7" rx="2" fill="#38bdf8"/>
+      <rect x="70" y="41" width="60" height="7" rx="2" fill="#f59e0b"/>
+      <rect x="70" y="52" width="60" height="7" rx="2" fill="#a855f7"/>
+      <rect x="70" y="63" width="60" height="7" rx="2" fill="#10b981" class="blink-dot"/>
+
+      <rect x="70" y="78" width="46" height="6" rx="2" fill="#334155"/>
+      <rect x="70" y="88" width="54" height="6" rx="2" fill="#ef4444" fill-opacity="0.8"/>
+
+      <!-- Viewport frame -->
+      <rect x="16" y="25" width="124" height="50" rx="4" fill="#3b82f6" fill-opacity="0.08" stroke="#3b82f6" stroke-width="1.2"/>
+    </g>
+
+    <rect x="0.75" y="0.75" width="1198.5" height="558.5" rx="15.5" fill="none" stroke="#334155" stroke-opacity="0.7" stroke-width="1.5"/>
+  </g>
+</svg>
