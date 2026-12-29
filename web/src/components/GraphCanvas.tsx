@@ -647,7 +647,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
           tx: cx,
           ty: y2,
           approxLen: Math.abs(y2 - y1),
-          flowColor: '#3b82f6',
+          flowColor: targetAccentById.get(bl.targetId) || '#3b82f6',
           active,
           dimmed,
           isLive,
@@ -690,10 +690,9 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
       const isThinkingLive =
         !isDirectLive && lod !== 'block' && hasRunning && thinkingEdgeTargetSet.has(bl.targetId);
       const isLive = isDirectLive || isThinkingLive;
-      const flowColor = isThinkingLive
-        ? '#3b82f6'
-        : targetAccentById.get(bl.targetId) ||
-          (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
+      const flowColor =
+        targetAccentById.get(bl.targetId) ||
+        (bl.kind === 'SPAWN' ? '#a855f7' : '#3b82f6');
 
       edges.push({
         idx: i,
@@ -718,7 +717,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
           x: sx,
           y: sy,
           hasLive: false,
-          liveColor: targetAccentById.get(bl.ownerId) || '#3b82f6',
+          liveColor: '',
           hasActive: false,
           activeColor: flowColor,
           allDimmed: true,
@@ -727,7 +726,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
       }
       if (isLive) {
         p.hasLive = true;
-        if (!p.liveColor) p.liveColor = flowColor;
+        p.liveColor = flowColor;
       }
       if (active) {
         p.hasActive = true;
