@@ -1,5 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import type { Messages } from '../i18n';
+import type { Lang, Messages } from '../i18n';
+import { localizeNode } from '../localize';
+import {
+  MODEL_PRICING_PRESETS,
+  estimateCostUSD,
+  loadPricingPref,
+  resolvePricingRates,
+  savePricingPref,
+  type SavedPricingPref,
+} from '../pricing';
 import {
   ToolCategory,
   formatDuration,
@@ -13,6 +22,7 @@ import { NodeIcon } from './NodeIcon';
 
 interface StatsViewProps {
   nodes: GraphNode[];
+  lang: Lang;
   messages: Messages;
   onSelectNode: (nodeId: string) => void;
 }
@@ -81,9 +91,19 @@ function categoryColor(cat: ToolCategoryValue): string {
   });
 }
 
-export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSelectNode }) => {
+export const StatsView: React.FC<StatsViewProps> = ({ nodes, lang, messages: m, onSelectNode }) => {
   const [hoveredCat, setHoveredCat] = useState<ToolCategoryValue | null>(null);
   const [hoveredTurnId, setHoveredTurnId] = useState<string | null>(null);
+  const [pricingPref, setPricingPref] = useState<SavedPricingPref>(() => loadPricingPref());
+
+  const rates = useMemo(() => resolvePricingRates(pricingPref), [pricingPref]);
+  const updatePricing = (patch: Partial<SavedPricingPref>) => {
+    setPricingPref((prev) => {
+      const next = { ...prev, ...patch };
+      savePricingPref(next);
+      return next;
+    });
+  };
 
   const stats = useMemo(() => {
     const turns = nodes.filter((n) => n.kind === 'TURN');
@@ -112,7 +132,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
 
     const totalTok = inTok + outTok + cacheTok;
     const cacheHitRate = inTok + cacheTok > 0 ? (cacheTok / (inTok + cacheTok)) * 100 : 0;
-    const estCost = (inTok * 1.5 + outTok * 6 + cacheTok * 0.15) / 1_000_000;
+    const estCost = estimateCostUSD(inTok, outTok, cacheTok, rates);
 
     let failedSteps = 0;
     const catMap = new Map<ToolCategoryValue, { count: number; failed: number; durMs: number }>();
@@ -157,7 +177,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
       maxTurnTok,
       slowest,
     };
-  }, [nodes]);
+  }, [nodes, rates]);
 
   const hoveredTurn = useMemo(
     () => (hoveredTurnId ? stats.turns.find((t) => t.nodeId === hoveredTurnId) ?? null : null),
@@ -193,9 +213,48 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
         <div className="kpi-card">
           <div className="kpi-label">{m.statsEstCost}</div>
           <div className="kpi-value">${stats.estCost.toFixed(3)}</div>
-          <div className="kpi-sub" title={m.statsCostHint}>
-            ≈ USD
+          <div className="kpi-sub pricing-sub">
+            <select
+              className="pricing-select"
+              aria-label={m.statsModelLabel}
+              value={pricingPref.modelId}
+              onChange={(e) => updatePricing({ modelId: e.target.value })}
+            >
+              {MODEL_PRICING_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
           </div>
+          {pricingPref.modelId === 'custom' && (
+            <div className="pricing-custom-row">
+              <input
+                type="number"
+                step="0.05"
+                min="0"
+                title="Input $/1M"
+                value={pricingPref.customInput}
+                onChange={(e) => updatePricing({ customInput: Math.max(0, Number(e.target.value) || 0) })}
+              />
+              <input
+                type="number"
+                step="0.05"
+                min="0"
+                title="Output $/1M"
+                value={pricingPref.customOutput}
+                onChange={(e) => updatePricing({ customOutput: Math.max(0, Number(e.target.value) || 0) })}
+              />
+              <input
+                type="number"
+                step="0.01"
+                min="0"
+                title="Cache $/1M"
+                value={pricingPref.customCache}
+                onChange={(e) => updatePricing({ customCache: Math.max(0, Number(e.target.value) || 0) })}
+              />
+            </div>
+          )}
         </div>
         <div className="kpi-card">
           <div className="kpi-label">{m.statsFailRate}</div>
@@ -339,6 +398,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
         <h3>{m.statsSlowestSteps}</h3>
         <div className="slowest-list">
           {stats.slowest.map((s) => {
+            const loc = localizeNode(s, lang, m);
             const acc = nodeAccent(s);
             const failed = isNodeFailed(s);
             return (
@@ -350,7 +410,7 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
                 <span className="node-icon-badge sm" style={{ background: `${acc}20`, color: acc }}>
                   <NodeIcon node={s} size={11} />
                 </span>
-                <span className="slowest-title">{s.title}</span>
+                <span className="slowest-title">{loc.title}</span>
                 <span className="slowest-turn">T{s.turnNumber}</span>
                 {failed && <span className="node-pill fail">{m.statusFailed}</span>}
                 <span className="slowest-dur">{formatDuration(s.durationMs)}</span>
@@ -360,7 +420,9 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
         </div>
       </section>
 
-      <div className="stats-cost-note">{m.statsCostHint}</div>
+      <div className="stats-cost-note">
+        ${rates.inputPerM} in / ${rates.outputPerM} out / ${rates.cachePerM} cache per 1M tokens · {m.statsCostHint}
+      </div>
     </div>
   );
 };

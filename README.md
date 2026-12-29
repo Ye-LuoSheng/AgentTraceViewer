@@ -15,6 +15,7 @@
 <p>
   <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" />
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
@@ -39,11 +40,12 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 
 - 图谱视图：按 会话 → 轮次 → 工具步骤 → 子代理 排列，支持缩放（按比例切换详略）、小地图、搜索和高亮。
 - 时间线：瀑布图展示每一步的耗时、并行关系和失败位置（比如 `exit 1`）。
-- 统计：查看每轮 Token 消耗、工具类型占比、总耗时和失败率。
+- 统计：查看每轮 Token 消耗、工具类型占比、总耗时、失败率和按模型估算费用。
 - 对话流：按 提问 → 工具步骤 → 回复 阅读，合并连续重复步骤，可折叠内部流程工具，右侧带轮次导航条。
-- 实时状态：运行中的会话会自动加快刷新，连线流动并标出当前步骤与耗时，支持镜头跟随。
-- 主题：支持浅色、深色和跟随宿主或系统。
-- 宿主隔离：默认只显示当前客户端的会话，右上角可以打开“同步全部 Agent”。
+- 文件改动：按文件路径汇总写/改/删记录（可选包含读取），复用 Diff 代码块展示每次变更。
+- 导出与自查：支持导出 Markdown 复盘报告或自包含 HTML 快照；提供 MCP 工具让 Agent 查询失败步骤、最慢步骤与修改文件。
+- 实时状态与双语：运行中的会话自动加快刷新并支持内容指纹跳过无变化重绘；节点文案完整支持中英文切换。
+- 主题与隔离：支持浅色 / 深色 / 跟随宿主或系统；默认只看当前客户端会话，右上角可一键打开“同步全部 Agent”。
 
 ## 截图
 
@@ -95,11 +97,10 @@ Windows（PowerShell）：
 macOS / Linux：
 
 ```bash
-cd web && npm ci && npm run build && cd ..
-go build -trimpath -o ./bin/agent-trace-viewer ./cmd/agent-trace-viewer
+./scripts/build.sh
 ```
 
-推送 `v*` tag 后，GitHub Actions 会自动编译 Windows / macOS / Linux 二进制并发布到 Release。
+推送 `v*` tag 后，GitHub Actions 会自动编译 Windows / macOS / Linux 单文件二进制、打包各平台 Antigravity 插件压缩包并生成 `SHA256SUMS.txt` 发布到 Release。
 
 <details>
   <summary>Antigravity 插件（MCP App）</summary>
@@ -107,10 +108,16 @@ go build -trimpath -o ./bin/agent-trace-viewer ./cmd/agent-trace-viewer
   <br />
 
   ```powershell
+  # Windows
   .\scripts\install-antigravity-plugin.ps1
   ```
 
-  脚本会把 `plugin/` 复制到 `%USERPROFILE%\.gemini\config\plugins\agent-trace-viewer\`。安装后可以从侧边栏打开 Agent Trace，也可以在对话里调用 `open_trace_viewer` 或 `list_agent_sessions`。内部通过 `plugin/bin/launcher.mjs` 启动 Go 二进制，避免 `${PLUGIN_ROOT}` 展开兼容问题。
+  ```bash
+  # macOS / Linux
+  ./scripts/install-antigravity-plugin.sh
+  ```
+
+  脚本会把 `plugin/` 复制到 `~/.gemini/config/plugins/agent-trace-viewer/`。安装后可以从侧边栏打开 Agent Trace，也可以在对话里调用 `open_trace_viewer`、`list_agent_sessions`、`get_failed_steps`、`get_slowest_steps`、`get_modified_files`。内部通过 `plugin/bin/launcher.mjs` 启动 Go 二进制，避免 `${PLUGIN_ROOT}` 展开兼容问题。
 
 </details>
 
@@ -167,10 +174,13 @@ go build -trimpath -o ./bin/agent-trace-viewer ./cmd/agent-trace-viewer
 | `--addr` | `127.0.0.1:18765` | HTTP 监听地址（`127.0.0.1:0` 自动分配端口） |
 | `--data-dir` | 系统配置目录 | `agent-graph.db` 存放目录 |
 | `--host-source` | 空（全部） | 默认只同步指定客户端：`ANTIGRAVITY` / `DEEPSEEK_DSH` / `CODEX` |
+| `--retention-days` | `30` | 自动清理超过 N 天的非运行/未固定会话（`0` 禁用） |
+| `--max-sessions` | `200` | 最多保留 N 个非运行/未固定根会话（`0` 禁用） |
+| `--no-redact` | `false` | 关闭入库前的敏感凭据自动脱敏 |
 | `--html` | 内嵌单文件 | 热加载外部 `index.html`（也可用 `AGENT_TRACE_VIEWER_HTML`） |
 | `--open` | `false` | 启动后自动打开浏览器 |
 
-`mcp` 子命令支持 `--data-dir`、`--host-source`、`--html`。
+`mcp` 子命令支持 `--data-dir`、`--host-source`、`--retention-days`、`--max-sessions`、`--no-redact`、`--html`。
 
 默认数据目录：
 - Windows：`%APPDATA%\AgentTraceViewer\agent-graph.db`
@@ -216,7 +226,7 @@ AgentTraceViewer/
 
 ## 隐私
 
-只读取本地 Agent 日志，不修改或删除原文件。索引数据存在本机 SQLite（`agent-graph.db`）。不上传任何数据，HTTP 服务默认只监听 `127.0.0.1`。
+只读取本地 Agent 日志，不修改或删除原文件。索引数据存在本机 SQLite（`agent-graph.db`），默认自动清理超期会话并定期执行 `VACUUM`。入库前默认对常见 API Key、Token、私钥和密码字段脱敏（可用 `--no-redact` 关闭），前端对历史未脱敏记录默认遮罩并支持点击显隐。不上传任何数据，HTTP 服务默认只监听 `127.0.0.1`。
 
 ## 常见问题
 
@@ -255,8 +265,12 @@ AgentTraceViewer/
 ## 计划
 
 - [ ] 支持更多本地 Agent 日志（如 Claude Code、Cursor）
-- [ ] 会话对比和异常轮次导出（Markdown / JSON）
+- [ ] 会话对比视图
 - [ ] 时间线关键字筛选
+
+## 许可证
+
+[MIT](./LICENSE) © 2026 Ye-LuoSheng
 
 ## 开发
 

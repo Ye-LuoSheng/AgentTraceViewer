@@ -82,8 +82,9 @@ CREATE TABLE IF NOT EXISTS graph_prefs (
 
 // Store manages the local SQLite database agent-graph.db.
 type Store struct {
-	mu sync.Mutex
-	db *sql.DB
+	mu            sync.Mutex
+	db            *sql.DB
+	redactEnabled bool
 }
 
 // OpenStore opens or initializes agent-graph.db at path with owner-only permissions.
@@ -109,7 +110,7 @@ func OpenStore(path string) (*Store, error) {
 	db.SetMaxIdleConns(1)
 	db.SetConnMaxLifetime(0)
 
-	s := &Store{db: db}
+	s := &Store{db: db, redactEnabled: true}
 	if err := s.migrate(); err != nil {
 		_ = db.Close()
 		return nil, err
@@ -140,6 +141,16 @@ func (s *Store) migrate() error {
 		}
 	}
 	return nil
+}
+
+// SetRedactEnabled controls whether command/output/summary fields are redacted before persistence.
+func (s *Store) SetRedactEnabled(enabled bool) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.redactEnabled = enabled
+	s.mu.Unlock()
 }
 
 // Close closes the underlying SQLite handle.
@@ -248,10 +259,18 @@ func (s *Store) UpsertSessionBundle(sess Session, events []Event) (bool, error) 
 			if ev.ExitCode != nil {
 				exitVal = *ev.ExitCode
 			}
+			cmdRaw := ev.CommandRaw
+			summary := ev.Summary
+			stdoutPreview := ev.StdoutPreview
+			if s.redactEnabled {
+				cmdRaw = RedactSecrets(cmdRaw)
+				summary = RedactSecrets(summary)
+				stdoutPreview = RedactSecrets(stdoutPreview)
+			}
 			if _, err := stmt.Exec(
 				ev.DedupKey, sess.ID, ev.EventType, ev.TurnNum, ev.StepNum,
 				ev.ToolName, ev.ToolCallID, ev.Status, ev.DurationMs, exitVal,
-				ev.TargetPath, ev.CommandRaw, ev.Summary, ev.StdoutPreview, ev.SpawnedSessionID,
+				ev.TargetPath, cmdRaw, summary, stdoutPreview, ev.SpawnedSessionID,
 				ev.InputTokens, ev.OutputTokens, ev.CacheReadTokens, ev.OccurredAtMs,
 			); err != nil {
 				_ = stmt.Close()
@@ -433,6 +452,220 @@ func (s *Store) HasRunningSessions() bool {
 		return false
 	}
 	return exists == 1
+}
+
+// PruneOldSessions deletes expired or excess top-level sessions (and their descendants)
+// while protecting RUNNING and pinned sessions. It does NOT mark deleted rows as hidden
+// so users can revisit them if they raise retention limits later.
+func (s *Store) PruneOldSessions(retentionDays, maxSessions int) (int, error) {
+	if s == nil || (retentionDays <= 0 && maxSessions <= 0) {
+		return 0, nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil {
+		return 0, nil
+	}
+
+	tx, err := s.db.Begin()
+	if err != nil {
+		return 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+
+	protected := make(map[string]bool)
+	if rows, rErr := tx.Query(`SELECT session_id FROM graph_pinned_sync`); rErr == nil {
+		for rows.Next() {
+			var sid string
+			if rows.Scan(&sid) == nil && sid != "" {
+				protected[sid] = true
+			}
+		}
+		_ = rows.Close()
+	}
+	if rows, rErr := tx.Query(`SELECT id FROM graph_sessions WHERE status = ?`, StatusRunning); rErr == nil {
+		for rows.Next() {
+			var sid string
+			if rows.Scan(&sid) == nil && sid != "" {
+				protected[sid] = true
+			}
+		}
+		_ = rows.Close()
+	}
+
+	type rootInfo struct {
+		id          string
+		updatedAtMs int64
+	}
+	var roots []rootInfo
+	rows, err := tx.Query(`
+		SELECT id, CASE WHEN updated_at_ms > started_at_ms THEN updated_at_ms ELSE started_at_ms END AS ts
+		FROM graph_sessions
+		WHERE parent_session_id = '' OR NOT EXISTS (SELECT 1 FROM graph_sessions p WHERE p.id = graph_sessions.parent_session_id)
+		ORDER BY ts DESC, id DESC
+	`)
+	if err != nil {
+		return 0, err
+	}
+	for rows.Next() {
+		var ri rootInfo
+		if rows.Scan(&ri.id, &ri.updatedAtMs) == nil && ri.id != "" {
+			roots = append(roots, ri)
+		}
+	}
+	_ = rows.Close()
+
+	toDelete := make(map[string]bool)
+	cutoffMs := int64(0)
+	if retentionDays > 0 {
+		cutoffMs = time.Now().Add(-time.Duration(retentionDays) * 24 * time.Hour).UnixMilli()
+	}
+
+	kept := 0
+	for _, ri := range roots {
+		if protected[ri.id] {
+			kept++
+			continue
+		}
+		expired := cutoffMs > 0 && ri.updatedAtMs > 0 && ri.updatedAtMs < cutoffMs
+		excess := maxSessions > 0 && kept >= maxSessions
+		if expired || excess {
+			toDelete[ri.id] = true
+			continue
+		}
+		kept++
+	}
+
+	if len(toDelete) == 0 {
+		return 0, nil
+	}
+
+	pruned := 0
+	for rootID := range toDelete {
+		family := s.collectDescendantSessionIDsTx(tx, rootID)
+		skip := false
+		for _, sid := range family {
+			if protected[sid] {
+				skip = true
+				break
+			}
+		}
+		if skip {
+			continue
+		}
+		for _, sid := range family {
+			if _, err := tx.Exec(`DELETE FROM graph_sessions WHERE id = ?`, sid); err != nil {
+				return 0, err
+			}
+		}
+		pruned++
+	}
+
+	if err := tx.Commit(); err != nil {
+		return 0, err
+	}
+	return pruned, nil
+}
+
+// MaybeVacuum runs VACUUM when enough rows were pruned or the DB exceeded 64 MiB
+// and has not been vacuumed within the last 24 hours.
+func (s *Store) MaybeVacuum(pruned int, dbPath string) error {
+	if s == nil {
+		return nil
+	}
+	const bigDBBytes = 64 * 1024 * 1024
+	const vacuumCooldownMs = int64(24 * 60 * 60 * 1000)
+
+	shouldVacuum := pruned >= 5
+	nowMs := time.Now().UnixMilli()
+
+	s.mu.Lock()
+	if s.db == nil {
+		s.mu.Unlock()
+		return nil
+	}
+	if !shouldVacuum && dbPath != "" {
+		if info, err := os.Stat(dbPath); err == nil && info.Size() > bigDBBytes {
+			var lastStr string
+			_ = s.db.QueryRow(`SELECT value FROM graph_prefs WHERE key = 'last_vacuum_ms'`).Scan(&lastStr)
+			var lastMs int64
+			_, _ = fmt.Sscanf(lastStr, "%d", &lastMs)
+			if nowMs-lastMs > vacuumCooldownMs {
+				shouldVacuum = true
+			}
+		}
+	}
+	if !shouldVacuum {
+		s.mu.Unlock()
+		return nil
+	}
+	_, err := s.db.Exec(`VACUUM`)
+	if err == nil {
+		_, _ = s.db.Exec(`
+			INSERT INTO graph_prefs(key, value) VALUES('last_vacuum_ms', ?)
+			ON CONFLICT(key) DO UPDATE SET value = excluded.value
+		`, fmt.Sprintf("%d", nowMs))
+	}
+	s.mu.Unlock()
+	return err
+}
+
+// SessionContentSignature returns a lightweight fingerprint of a session family
+// (root + descendants) so unchanged graphs can skip full BuildGraph + Layout.
+func (s *Store) SessionContentSignature(sessionID string) (string, error) {
+	if s == nil || sessionID == "" {
+		return "", errors.New("agentgraph: invalid session id")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.db == nil {
+		return "", errors.New("agentgraph: store closed")
+	}
+
+	rootID := sessionID
+	for i := 0; i < 8; i++ {
+		var parent string
+		if err := s.db.QueryRow(`SELECT parent_session_id FROM graph_sessions WHERE id = ?`, rootID).Scan(&parent); err != nil {
+			if errors.Is(err, sql.ErrNoRows) && i == 0 {
+				return "", err
+			}
+			break
+		}
+		if parent == "" {
+			break
+		}
+		var exists int
+		if s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM graph_sessions WHERE id = ?)`, parent).Scan(&exists) != nil || exists == 0 {
+			break
+		}
+		rootID = parent
+	}
+
+	seen := map[string]bool{rootID: true}
+	queue := []string{rootID}
+	var b strings.Builder
+	for len(queue) > 0 && len(seen) < 128 {
+		cur := queue[0]
+		queue = queue[1:]
+
+		var status string
+		var evCount int
+		var updMs int64
+		if err := s.db.QueryRow(`SELECT status, event_count, updated_at_ms FROM graph_sessions WHERE id = ?`, cur).Scan(&status, &evCount, &updMs); err == nil {
+			fmt.Fprintf(&b, "%s|%s|%d|%d;", cur, status, evCount, updMs)
+		}
+		if rows, err := s.db.Query(`SELECT id FROM graph_sessions WHERE parent_session_id = ? ORDER BY id ASC`, cur); err == nil {
+			for rows.Next() {
+				var cid string
+				if rows.Scan(&cid) == nil && cid != "" && !seen[cid] {
+					seen[cid] = true
+					queue = append(queue, cid)
+				}
+			}
+			_ = rows.Close()
+		}
+	}
+	return b.String(), nil
 }
 
 // PinnedSyncIDs returns the set of explicitly selected root session IDs.

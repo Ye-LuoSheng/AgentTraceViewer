@@ -93,6 +93,19 @@ export interface Messages {
   viewTimeline: string;
   viewStats: string;
   viewConversation: string;
+  viewFiles: string;
+  exportMenu: string;
+  exportMarkdown: string;
+  exportHTML: string;
+  filesSearchPlaceholder: string;
+  filesWritesOnly: string;
+  filesWritesAndReads: string;
+  filesEmpty: string;
+  filesCount: (n: number) => string;
+  revealSecret: string;
+  hideSecret: string;
+  statsModelLabel: string;
+  statsCustomRates: string;
   selectSession: string;
   noSessions: string;
   graphSearchPlaceholder: string;
@@ -240,6 +253,19 @@ export const zhMessages: Messages = {
   viewTimeline: '时间线',
   viewStats: '统计',
   viewConversation: '对话流',
+  viewFiles: '文件',
+  exportMenu: '导出',
+  exportMarkdown: '导出 Markdown',
+  exportHTML: '导出 HTML 快照',
+  filesSearchPlaceholder: '搜索文件路径…',
+  filesWritesOnly: '仅写入/修改',
+  filesWritesAndReads: '含读取记录',
+  filesEmpty: '当前会话暂无匹配的文件记录。',
+  filesCount: (n) => `${n} 个文件`,
+  revealSecret: '显示原文',
+  hideSecret: '遮罩隐藏',
+  statsModelLabel: '计费模型',
+  statsCustomRates: '自定义 ($/1M)',
   selectSession: '选择会话',
   noSessions: '暂无匹配会话',
   graphSearchPlaceholder: '高亮节点…',
@@ -387,6 +413,19 @@ export const enMessages: Messages = {
   viewTimeline: 'Timeline',
   viewStats: 'Stats',
   viewConversation: 'Chat',
+  viewFiles: 'Files',
+  exportMenu: 'Export',
+  exportMarkdown: 'Export Markdown',
+  exportHTML: 'Export HTML Snapshot',
+  filesSearchPlaceholder: 'Filter file paths…',
+  filesWritesOnly: 'Writes only',
+  filesWritesAndReads: 'Include reads',
+  filesEmpty: 'No matching file operations in this session.',
+  filesCount: (n) => `${n} files`,
+  revealSecret: 'Reveal',
+  hideSecret: 'Mask',
+  statsModelLabel: 'Pricing',
+  statsCustomRates: 'Custom ($/1M)',
   selectSession: 'Select session',
   noSessions: 'No matching sessions',
   graphSearchPlaceholder: 'Highlight nodes…',

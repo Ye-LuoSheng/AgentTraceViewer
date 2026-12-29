@@ -133,9 +133,9 @@ function createMcpTransport(app: App): TraceTransport {
         }
         let nextDelay = 2500;
         try {
-          const res = await callApp<ListSessionsResponse>('app_list_sessions', { limit: 1 });
+          const res = await callApp<StatusResponse>('app_status');
           if (!stopped && res) {
-            if (res.runningCount > 0) nextDelay = 1000;
+            if ((res.runningCount ?? 0) > 0) nextDelay = 1000;
             cb(res.revision, res.syncing);
           }
         } catch {

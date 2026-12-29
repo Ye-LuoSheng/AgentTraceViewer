@@ -180,6 +180,10 @@ func (ds *dshSyncer) clearStampsFor(ids map[string]bool) {
 }
 
 func (ds *dshSyncer) sync(store *Store, allowedIDs map[string]bool) (bool, error) {
+	return ds.syncWithCutoff(store, allowedIDs, time.Time{})
+}
+
+func (ds *dshSyncer) syncWithCutoff(store *Store, allowedIDs map[string]bool, minModTime time.Time) (bool, error) {
 	if ds == nil || ds.sessionsDir == "" {
 		return false, nil
 	}
@@ -226,6 +230,9 @@ func (ds *dshSyncer) sync(store *Store, allowedIDs map[string]bool) (bool, error
 					continue
 				}
 				lp = lpPlain
+			}
+			if allowedIDs == nil && !minModTime.IsZero() && info.ModTime().Before(minModTime) {
+				continue
 			}
 			cands = append(cands, candidate{
 				nativeID: sid,

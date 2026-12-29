@@ -9,7 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { useLiveNow } from '../hooks/useLiveNow';
-import type { Messages } from '../i18n';
+import type { Lang, Messages } from '../i18n';
+import { localizeNode } from '../localize';
 import {
   formatDuration,
   formatTokens,
@@ -31,6 +32,7 @@ interface ConversationViewProps {
   nodes: GraphNode[];
   reverseTurns: boolean;
   selectedNodeId: string;
+  lang: Lang;
   messages: Messages;
   onSelectNode: (nodeId: string) => void;
 }
@@ -126,6 +128,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   nodes,
   reverseTurns,
   selectedNodeId,
+  lang,
   messages: m,
   onSelectNode,
 }) => {
@@ -243,6 +246,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
   };
 
   const renderSingleStep = (s: GraphNode) => {
+    const loc = localizeNode(s, lang, m);
     const acc = nodeAccent(s);
     const failed = isNodeFailed(s);
     const running = s.status === 'RUNNING';
@@ -275,7 +279,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           <span className="node-icon-badge sm" style={{ background: `${acc}20`, color: acc }}>
             {running ? <PixelLoader size={10} /> : <NodeIcon node={s} size={11} />}
           </span>
-          <span className="conv-step-title">{s.title}</span>
+          <span className="conv-step-title">{loc.title}</span>
           {running ? (
             <span className="node-pill live">
               <span className="live-dot" />
@@ -401,7 +405,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                 }
 
                 const failDetail = failedSteps[0]
-                  ? `${failedSteps[0].title}${failedSteps[0].exitCode !== null && failedSteps[0].exitCode !== undefined ? ` (exit ${failedSteps[0].exitCode})` : ''}`
+                  ? `${localizeNode(failedSteps[0], lang, m).title}${failedSteps[0].exitCode !== null && failedSteps[0].exitCode !== undefined ? ` (exit ${failedSteps[0].exitCode})` : ''}`
                   : m.statusFailed;
 
                 return (
@@ -516,7 +520,7 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                                     >
                                       <NodeIcon node={first} size={11} />
                                     </span>
-                                    <span className="conv-step-title">{entry.title}</span>
+                                    <span className="conv-step-title">{localizeNode(first, lang, m).title}</span>
                                     <span className="conv-step-count">×{entry.items.length}</span>
                                     {entry.totalDurMs > 0 && (
                                       <span className="node-pill">{formatDuration(entry.totalDurMs)}</span>

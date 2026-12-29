@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, us
 import {
   BarChart3,
   Clock,
+  Download,
+  FileCode2,
+  FileText,
   GitBranch,
   ListFilter,
   MessageSquare,
@@ -13,12 +16,14 @@ import {
 } from 'lucide-react';
 import { ConversationView } from './components/ConversationView';
 import { DetailDrawer } from './components/DetailDrawer';
+import { FilesView } from './components/FilesView';
 import { GraphCanvas } from './components/GraphCanvas';
 import { PixelLoader } from './components/PixelLoader';
 import { SessionPicker } from './components/SessionPicker';
 import { StatsView } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
 import { TimelineView } from './components/TimelineView';
+import { exportSessionHTML, exportSessionMarkdown } from './export';
 import { useGlideIndicator } from './hooks/useGlideIndicator';
 import { getMessages, statusLabel } from './i18n';
 import { appReducer, detectLang, initialAppState } from './state';
@@ -38,7 +43,10 @@ export const App: React.FC = () => {
   const [state, dispatch] = useReducer(appReducer, initialAppState);
   const [transport, setTransport] = React.useState<TraceTransport | null>(null);
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
+  const [exportOpen, setExportOpen] = React.useState(false);
   const lastLoadedSessionRef = useRef('');
+  const lastGraphHashRef = useRef('');
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
   const segContainerRef = useRef<HTMLDivElement | null>(null);
   const segBtnRefs = useRef<Partial<Record<ViewMode, HTMLButtonElement | null>>>({});
   const [segActiveRect, setSegActiveRect] = React.useState<{ left: number; width: number; ready: boolean }>({
@@ -68,6 +76,17 @@ export const App: React.FC = () => {
     observer.observe(container);
     return () => observer.disconnect();
   }, [state.viewMode, state.lang, state.fullscreen]);
+
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, [exportOpen]);
 
   const effectiveTheme = state.themePref === 'auto' ? state.hostTheme : state.themePref;
 
@@ -212,8 +231,18 @@ export const App: React.FC = () => {
       if (!transport) return;
       const targetId = opts?.sessionId ?? state.selectedSessionId;
       if (!targetId) {
+        lastGraphHashRef.current = '';
         dispatch({ type: 'CLEAR_GRAPH' });
         return;
+      }
+      const switchingSession = Boolean(opts?.resetViewport) || (opts?.sessionId !== undefined && opts.sessionId !== lastLoadedSessionRef.current);
+      const hasExplicitFold =
+        opts?.reverse !== undefined ||
+        opts?.collapsedMap !== undefined ||
+        opts?.fullStepsMap !== undefined ||
+        opts?.defaultFold !== undefined;
+      if (switchingSession || hasExplicitFold) {
+        lastGraphHashRef.current = '';
       }
       try {
         const res = await transport.getGraph({
@@ -222,7 +251,14 @@ export const App: React.FC = () => {
           collapsed: opts?.collapsedMap ?? state.collapsed,
           fullSteps: opts?.fullStepsMap ?? state.fullSteps,
           useDefaultFold: opts?.defaultFold ?? state.useDefaultFold,
+          ifNoneMatch: lastGraphHashRef.current || undefined,
         });
+        if (res.notModified) {
+          return;
+        }
+        if (res.contentHash) {
+          lastGraphHashRef.current = res.contentHash;
+        }
         const isNewSession =
           Boolean(opts?.resetViewport) || lastLoadedSessionRef.current !== res.rootSessionId;
         if (isNewSession) {
@@ -445,7 +481,13 @@ export const App: React.FC = () => {
     { id: 'timeline', label: m.viewTimeline, icon: <Clock size={13} /> },
     { id: 'stats', label: m.viewStats, icon: <BarChart3 size={13} /> },
     { id: 'conversation', label: m.viewConversation, icon: <MessageSquare size={13} /> },
+    { id: 'files', label: m.viewFiles, icon: <FileCode2 size={13} /> },
   ];
+
+  const activeSessionObj = useMemo(
+    () => state.sessions.find((s) => s.id === state.selectedSessionId) ?? null,
+    [state.sessions, state.selectedSessionId],
+  );
 
   return (
     <div className={`app-shell${state.fullscreen ? ' fullscreen' : ''}`}>
@@ -582,6 +624,43 @@ export const App: React.FC = () => {
               <ListFilter size={14} />
             </button>
 
+            <div className="export-menu-wrap" ref={exportMenuRef}>
+              <button
+                className={`icon-btn${exportOpen ? ' active' : ''}`}
+                title={m.exportMenu}
+                disabled={allNodes.length === 0}
+                onClick={() => setExportOpen((v) => !v)}
+              >
+                <Download size={14} />
+              </button>
+              {exportOpen && (
+                <div className="export-popover">
+                  <button
+                    type="button"
+                    className="export-item"
+                    onClick={() => {
+                      exportSessionMarkdown(activeSessionObj, allNodes, state.lang, m);
+                      setExportOpen(false);
+                    }}
+                  >
+                    <FileText size={13} />
+                    <span>{m.exportMarkdown}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="export-item"
+                    onClick={() => {
+                      exportSessionHTML(activeSessionObj, allNodes, state.lang, m, effectiveTheme);
+                      setExportOpen(false);
+                    }}
+                  >
+                    <FileCode2 size={13} />
+                    <span>{m.exportHTML}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
             <button
               className="icon-btn primary-icon"
               title={m.refresh}
@@ -703,6 +782,7 @@ export const App: React.FC = () => {
             reverseTurns={Boolean(state.reverseTurns)}
             fullscreen={state.fullscreen}
             filter={state.graphFilter}
+            lang={state.lang}
             messages={m}
             focusRequest={state.focusReq}
             fitRequest={state.fitSeq}
@@ -727,6 +807,7 @@ export const App: React.FC = () => {
           <TimelineView
             nodes={allNodes}
             selectedNodeId={state.selectedNodeId}
+            lang={state.lang}
             messages={m}
             onSelectNode={(nodeId) =>
               dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
@@ -737,6 +818,7 @@ export const App: React.FC = () => {
         {state.viewMode === 'stats' && (
           <StatsView
             nodes={allNodes}
+            lang={state.lang}
             messages={m}
             onSelectNode={(nodeId) =>
               dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
@@ -749,7 +831,23 @@ export const App: React.FC = () => {
             nodes={allNodes}
             reverseTurns={Boolean(state.reverseTurns)}
             selectedNodeId={state.selectedNodeId}
+            lang={state.lang}
             messages={m}
+            onSelectNode={(nodeId) =>
+              dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
+            }
+          />
+        )}
+
+        {state.viewMode === 'files' && (
+          <FilesView
+            nodes={allNodes}
+            lang={state.lang}
+            messages={m}
+            canOpenFile={Boolean(transport?.openFileInHost)}
+            onOpenFile={(path) => {
+              transport?.openFileInHost?.(path);
+            }}
             onSelectNode={(nodeId) =>
               dispatch({ type: 'SELECT_NODE', nodeId, openDetail: true })
             }
@@ -759,6 +857,7 @@ export const App: React.FC = () => {
         {state.detailOpen && selectedNode && (
           <DetailDrawer
             node={selectedNode}
+            lang={state.lang}
             messages={m}
             canOpenFile={Boolean(transport?.openFileInHost)}
             onOpenFile={(path) => {

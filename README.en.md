@@ -15,6 +15,7 @@ Reads local session logs from Antigravity, DeepSeek DSH, and Codex, and plots ev
 <p>
   <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
+  <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" />
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
@@ -39,11 +40,12 @@ An Agent run can easily hit dozens of tool calls, and it is hard to tell from a 
 
 - Graph view: session → turn → tool step → subagent, with zoom-based detail levels, minimap, search, and highlighting.
 - Timeline: waterfall bars showing step durations, parallel work, and failures (such as `exit 1`).
-- Stats: per-turn tokens, tool breakdown, total duration, and failure rate.
+- Stats: per-turn tokens, tool breakdown, total duration, failure rate, and per-model cost estimation.
 - Chat flow: prompt → steps → reply, with merged repeated steps, collapsible internal tools, and a turn rail on the right.
-- Live updates: active runs refresh faster, highlight the current step and edge, and support camera follow.
-- Theme: light, dark, or follow host/system.
-- Host scoping: defaults to the current client's sessions, with a "Sync all Agents" toggle in the top bar.
+- Files view: aggregates file writes/edits/deletes (optionally reads) by path with diff-aware code blocks.
+- Export & MCP self-inspection: export Markdown reports or self-contained HTML snapshots; MCP tools let agents inspect failed steps, slowest steps, and modified files.
+- Live updates & full EN/ZH labels: active runs refresh faster with content-hash skipping; node labels localize completely in English or Chinese.
+- Theme & scoping: light, dark, or follow host/system; defaults to the current client's sessions with a "Sync all Agents" toggle.
 
 ## Screenshots
 
@@ -95,11 +97,10 @@ Windows (PowerShell):
 macOS / Linux:
 
 ```bash
-cd web && npm ci && npm run build && cd ..
-go build -trimpath -o ./bin/agent-trace-viewer ./cmd/agent-trace-viewer
+./scripts/build.sh
 ```
 
-Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux binaries for Releases.
+Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux binaries, Antigravity plugin bundles, and `SHA256SUMS.txt` for Releases.
 
 <details>
   <summary>Antigravity plugin (MCP App)</summary>
@@ -107,10 +108,16 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
   <br />
 
   ```powershell
+  # Windows
   .\scripts\install-antigravity-plugin.ps1
   ```
 
-  Copies `plugin/` to `%USERPROFILE%\.gemini\config\plugins\agent-trace-viewer\`. Open Agent Trace from the sidebar or call `open_trace_viewer` / `list_agent_sessions` in chat. Uses `plugin/bin/launcher.mjs` to spawn the Go binary reliably without relying on `${PLUGIN_ROOT}` expansion in `command`.
+  ```bash
+  # macOS / Linux
+  ./scripts/install-antigravity-plugin.sh
+  ```
+
+  Copies `plugin/` to `~/.gemini/config/plugins/agent-trace-viewer/`. Open Agent Trace from the sidebar or call `open_trace_viewer`, `list_agent_sessions`, `get_failed_steps`, `get_slowest_steps`, or `get_modified_files`. Uses `plugin/bin/launcher.mjs` to spawn the Go binary reliably without relying on `${PLUGIN_ROOT}` expansion in `command`.
 
 </details>
 
@@ -167,10 +174,13 @@ Command: `agent-trace-viewer [serve|mcp|version] [flags]`
 | `--addr` | `127.0.0.1:18765` | HTTP listen address (`127.0.0.1:0` picks a free port) |
 | `--data-dir` | OS config dir | Directory for `agent-graph.db` |
 | `--host-source` | empty (all) | Limit default sync to `ANTIGRAVITY`, `DEEPSEEK_DSH`, or `CODEX` |
+| `--retention-days` | `30` | Prune non-running, unpinned sessions older than N days (`0` disables) |
+| `--max-sessions` | `200` | Keep at most N non-running, unpinned root sessions (`0` disables) |
+| `--no-redact` | `false` | Disable secret redaction before persisting command/output previews |
 | `--html` | embedded | Hot-load an external `index.html` (or set `AGENT_TRACE_VIEWER_HTML`) |
 | `--open` | `false` | Open browser on startup |
 
-The `mcp` subcommand accepts `--data-dir`, `--host-source`, and `--html`.
+The `mcp` subcommand accepts `--data-dir`, `--host-source`, `--retention-days`, `--max-sessions`, `--no-redact`, and `--html`.
 
 Default database path:
 - Windows: `%APPDATA%\AgentTraceViewer\agent-graph.db`
@@ -216,7 +226,7 @@ AgentTraceViewer/
 
 ## Privacy
 
-Source logs are opened read-only and never modified. Indexed traces live in a local SQLite file (`agent-graph.db`). Nothing is uploaded, and the HTTP server binds to `127.0.0.1` by default.
+Source logs are opened read-only and never modified. Indexed traces live in a local SQLite file (`agent-graph.db`) with automatic retention pruning and periodic `VACUUM`. Common API keys, tokens, private keys, and passwords are redacted before persistence (override with `--no-redact`), and unredacted legacy snippets are masked client-side until revealed. Nothing is uploaded, and the HTTP server binds to `127.0.0.1` by default.
 
 ## FAQ
 
@@ -255,8 +265,12 @@ Source logs are opened read-only and never modified. Indexed traces live in a lo
 ## Plans
 
 - [ ] More local Agent collectors (e.g. Claude Code, Cursor)
-- [ ] Session comparison and failed-turn export (Markdown / JSON)
+- [ ] Side-by-side session comparison view
 - [ ] Keyword filter in Timeline view
+
+## License
+
+[MIT](./LICENSE) © 2026 Ye-LuoSheng
 
 ## Development
 

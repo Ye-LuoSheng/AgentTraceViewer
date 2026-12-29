@@ -15,7 +15,8 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import { useLiveNow } from '../hooks/useLiveNow';
-import type { Messages } from '../i18n';
+import type { Lang, Messages } from '../i18n';
+import { localizeNode } from '../localize';
 import {
   ToolCategory,
   formatDuration,
@@ -45,6 +46,7 @@ interface GraphCanvasProps {
   reverseTurns: boolean;
   fullscreen: boolean;
   filter: GraphFilterState;
+  lang: Lang;
   messages: Messages;
   focusRequest: { nodeId: string; nonce: number } | null;
   fitRequest: number;
@@ -122,6 +124,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
   reverseTurns,
   fullscreen,
   filter,
+  lang,
   messages: m,
   focusRequest,
   fitRequest,
@@ -954,6 +957,7 @@ export const GraphCanvas: React.FC<GraphCanvasProps> = ({
                 highlighted={highlighted}
                 entering={enteringIds.has(pn.node.nodeId)}
                 flash={flashMap[pn.node.nodeId]}
+                lang={lang}
                 messages={m}
                 onSelect={() => onSelectNode(pn.node.nodeId)}
                 onToggleCollapse={() => onToggleCollapse(pn.node.nodeId)}
@@ -1189,6 +1193,7 @@ interface NodeCardProps {
   highlighted: boolean;
   entering: boolean;
   flash?: 'success' | 'fail';
+  lang: Lang;
   messages: Messages;
   onSelect: () => void;
   onToggleCollapse: () => void;
@@ -1211,6 +1216,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
     highlighted,
     entering,
     flash,
+    lang,
     messages: m,
     onSelect,
     onToggleCollapse,
@@ -1218,19 +1224,20 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
     onHover,
   }) => {
     const node = pn.node;
+    const loc = localizeNode(node, lang, m);
 
     if (node.kind === 'STEP_MORE') {
       return (
         <button
           className="node-step-more"
-          title={node.plainExplanation}
+          title={loc.plainExplanation}
           style={{ left, top, width, height, opacity: dimmed ? 0.25 : 1 }}
           onClick={(e) => {
             e.stopPropagation();
             onToggleFullSteps();
           }}
         >
-          {lod === 'block' ? `+${Math.abs(node.hiddenStepCount)}` : node.title}
+          {lod === 'block' ? `+${Math.abs(node.hiddenStepCount)}` : loc.title}
         </button>
       );
     }
@@ -1245,7 +1252,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
       return (
         <div
           className={`node-card lod-block kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
-          title={node.title}
+          title={loc.title}
           style={
             {
               left,
@@ -1278,14 +1285,14 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
         ? m.turnStepRunning(runningStepNum)
         : node.kind === 'SESSION'
           ? `${node.turnCount}T · ${node.stepCount}S${node.subagentCount > 0 ? ` · ${node.subagentCount} sub` : ''}`
-          : node.actionDigest || '';
+          : loc.actionDigest || '';
 
     // Compact LOD (60%-90%): icon + title + status dot + branch toggle only
     if (lod === 'compact') {
       return (
         <div
           className={`node-card lod-compact kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
-          title={node.plainExplanation || node.title}
+          title={loc.plainExplanation || loc.title}
           style={
             {
               left,
@@ -1312,7 +1319,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
               )}
             </span>
             <span className="node-title" style={{ fontSize: 12 }}>
-              {node.title}
+              {loc.title}
             </span>
             {failed && <span className="node-fail-dot" title={m.statusFailed} />}
           </div>
@@ -1335,7 +1342,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
     return (
       <div
         className={`node-card lod-full kind-${node.kind}${selected ? ' selected' : ''}${failed ? ' failed' : ''}${highlighted ? ' highlighted' : ''}${dimmed ? ' dimmed' : ''}${extraCls}`}
-        title={node.plainExplanation || node.title}
+        title={loc.plainExplanation || loc.title}
         style={
           {
             left,
@@ -1362,11 +1369,11 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
               <NodeIcon node={node} size={13} />
             )}
           </span>
-          <span className="node-title">{node.title}</span>
+          <span className="node-title">{loc.title}</span>
         </div>
 
-        {(node.subtitle || node.promptText) && height >= 54 && (
-          <div className="node-subtitle">{node.subtitle || node.promptText}</div>
+        {(loc.subtitle || node.promptText) && height >= 54 && (
+          <div className="node-subtitle">{loc.subtitle || node.promptText}</div>
         )}
 
         <div

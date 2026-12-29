@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { Check, Copy, FileDiff, FileText, Terminal } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Check, Copy, Eye, EyeOff, FileDiff, FileText, Terminal } from 'lucide-react';
 
 interface CodeBlockProps {
   title: string;
@@ -8,10 +8,44 @@ interface CodeBlockProps {
   copyLabel: string;
   copiedLabel: string;
   copied: boolean;
+  revealLabel?: string;
+  hideLabel?: string;
   onCopy: () => void;
 }
 
 type LineKind = 'plain' | 'add' | 'del' | 'hunk' | 'meta';
+
+const CLIENT_SECRET_RE =
+  /(\bsk-(?:proj-|ant-|or-|live-|test-)?[A-Za-z0-9_-]{16,}\b|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b|\bAKIA[0-9A-Z]{16}\b|((?:Bearer|Basic)\s+)([A-Za-z0-9._~+/=-]{12,})|((?:password|passwd|pwd|secret|api[_-]?key|access[_-]?token|refresh[_-]?token|private[_-]?key|client[_-]?secret|auth[_-]?token)\s*[=:]\s*['"]?)([^\s'"\r\n,;]{6,}))/gi;
+
+function maskSecretsClient(text: string): { masked: string; hasSecrets: boolean } {
+  let found = false;
+  const masked = text.replace(CLIENT_SECRET_RE, (full, _m1, authPrefix, _authVal, kvPrefix, kvVal) => {
+    if (full.includes('[REDACTED:')) return full;
+    found = true;
+    if (authPrefix) return `${authPrefix}••••••`;
+    if (kvPrefix && kvVal) {
+      if (String(kvVal).startsWith('[REDACTED:')) return full;
+      return `${kvPrefix}••••••`;
+    }
+    return `${full.slice(0, 4)}••••••`;
+  });
+  return { masked, hasSecrets: found };
+}
+
+function renderRedactedTokens(text: string): React.ReactNode {
+  if (!text.includes('[REDACTED:')) return text;
+  const parts = text.split(/(\[REDACTED:[A-Z0-9_]+\])/g);
+  return parts.map((part, i) =>
+    part.startsWith('[REDACTED:') && part.endsWith(']') ? (
+      <span key={i} className="bui-redacted-tag">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+}
 
 function detectDiff(lines: string[]): boolean {
   let hasHunk = false;
@@ -51,10 +85,16 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
   copyLabel,
   copiedLabel,
   copied,
+  revealLabel = 'Reveal',
+  hideLabel = 'Mask',
   onCopy,
 }) => {
-  const { lines, isDiff, showGutter, truncatedCount } = useMemo(() => {
-    const raw = code.split(/\r?\n/);
+  const [revealed, setRevealed] = useState(false);
+
+  const { lines, isDiff, showGutter, truncatedCount, hasSecrets } = useMemo(() => {
+    const check = maskSecretsClient(code);
+    const display = check.hasSecrets && !revealed ? check.masked : code;
+    const raw = display.split(/\r?\n/);
     const maxLines = 400;
     const sliced = raw.length > maxLines ? raw.slice(0, maxLines) : raw;
     const diffMode = detectDiff(sliced);
@@ -63,8 +103,9 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
       isDiff: diffMode,
       showGutter: sliced.length > 1 || diffMode,
       truncatedCount: Math.max(0, raw.length - sliced.length),
+      hasSecrets: check.hasSecrets,
     };
-  }, [code]);
+  }, [code, revealed]);
 
   const icon = isDiff ? (
     <FileDiff size={12} />
@@ -84,14 +125,26 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
             {lines.length + truncatedCount} {lines.length + truncatedCount === 1 ? 'line' : 'lines'}
           </span>
         </span>
-        <button
-          type="button"
-          className={`bui-code-copy${copied ? ' copied' : ''}`}
-          onClick={onCopy}
-        >
-          {copied ? <Check size={11} /> : <Copy size={11} />}
-          <span>{copied ? copiedLabel : copyLabel}</span>
-        </button>
+        <div className="bui-code-actions">
+          {hasSecrets && (
+            <button
+              type="button"
+              className={`bui-code-copy${revealed ? ' active' : ''}`}
+              onClick={() => setRevealed((v) => !v)}
+            >
+              {revealed ? <EyeOff size={11} /> : <Eye size={11} />}
+              <span>{revealed ? hideLabel : revealLabel}</span>
+            </button>
+          )}
+          <button
+            type="button"
+            className={`bui-code-copy${copied ? ' copied' : ''}`}
+            onClick={onCopy}
+          >
+            {copied ? <Check size={11} /> : <Copy size={11} />}
+            <span>{copied ? copiedLabel : copyLabel}</span>
+          </button>
+        </div>
       </div>
       <div className="bui-code-body">
         {lines.map((line, idx) => {
@@ -99,7 +152,7 @@ export const CodeBlock: React.FC<CodeBlockProps> = ({
           return (
             <div key={idx} className={`bui-code-line is-${kind}`}>
               {showGutter && <span className="bui-line-no">{idx + 1}</span>}
-              <span className="bui-line-text">{line || ' '}</span>
+              <span className="bui-line-text">{line ? renderRedactedTokens(line) : ' '}</span>
             </div>
           );
         })}

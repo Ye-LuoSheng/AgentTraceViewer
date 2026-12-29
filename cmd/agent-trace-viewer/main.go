@@ -57,6 +57,9 @@ func runServe(args []string) error {
 	dataDir := fs.String("data-dir", "", "Directory storing agent-graph.db")
 	htmlPath := fs.String("html", "", "Optional override path to built index.html")
 	hostSource := fs.String("host-source", "", "Optional host agent source to scope default sync (e.g. ANTIGRAVITY)")
+	retentionDays := fs.Int("retention-days", 30, "Prune non-running, unpinned sessions older than N days (0 disables)")
+	maxSessions := fs.Int("max-sessions", 200, "Keep at most N non-running, unpinned root sessions (0 disables)")
+	noRedact := fs.Bool("no-redact", false, "Disable secret redaction before persisting command/output previews")
 	openBrowser := fs.Bool("open", false, "Open default browser after startup")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -64,7 +67,12 @@ func runServe(args []string) error {
 
 	dbPath := agentgraph.ResolveGraphDBPath(*dataDir)
 	hostSrc := agentgraph.Source(strings.ToUpper(strings.TrimSpace(*hostSource)))
-	engine := agentgraph.NewEngineWithHost(*dataDir, hostSrc)
+	engine := agentgraph.NewEngineWithOptions(*dataDir, agentgraph.EngineOptions{
+		HostSource:    hostSrc,
+		RetentionDays: *retentionDays,
+		MaxSessions:   *maxSessions,
+		DisableRedact: *noRedact,
+	})
 	if engine == nil {
 		return fmt.Errorf("failed to open agent graph database at %s", dbPath)
 	}
@@ -119,13 +127,21 @@ func runMCP(args []string) error {
 	dataDir := fs.String("data-dir", "", "Directory storing agent-graph.db")
 	htmlPath := fs.String("html", "", "Optional override path to built index.html")
 	hostSource := fs.String("host-source", "", "Optional host agent source to scope default sync (e.g. ANTIGRAVITY)")
+	retentionDays := fs.Int("retention-days", 30, "Prune non-running, unpinned sessions older than N days (0 disables)")
+	maxSessions := fs.Int("max-sessions", 200, "Keep at most N non-running, unpinned root sessions (0 disables)")
+	noRedact := fs.Bool("no-redact", false, "Disable secret redaction before persisting command/output previews")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 
 	dbPath := agentgraph.ResolveGraphDBPath(*dataDir)
 	hostSrc := agentgraph.Source(strings.ToUpper(strings.TrimSpace(*hostSource)))
-	engine := agentgraph.NewEngineWithHost(*dataDir, hostSrc)
+	engine := agentgraph.NewEngineWithOptions(*dataDir, agentgraph.EngineOptions{
+		HostSource:    hostSrc,
+		RetentionDays: *retentionDays,
+		MaxSessions:   *maxSessions,
+		DisableRedact: *noRedact,
+	})
 	if engine == nil {
 		return fmt.Errorf("failed to open agent graph database at %s", dbPath)
 	}

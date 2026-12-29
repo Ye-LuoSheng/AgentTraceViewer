@@ -10,14 +10,25 @@ import (
 	"time"
 )
 
+// EngineOptions configures host scoping, retention, and redaction.
+type EngineOptions struct {
+	HostSource    Source
+	RetentionDays int
+	MaxSessions   int
+	DisableRedact bool
+}
+
 // Engine runs background incremental synchronization from local Antigravity,
 // DeepSeek DSH, and Codex stores into agent-graph.db and wakes subscribers on change.
 type Engine struct {
-	store      *Store
-	hostSource Source
-	ag         *antigravitySyncer
-	dsh        *dshSyncer
-	codex      *codexSyncer
+	store         *Store
+	dbPath        string
+	hostSource    Source
+	retentionDays int
+	maxSessions   int
+	ag            *antigravitySyncer
+	dsh           *dshSyncer
+	codex         *codexSyncer
 
 	revision atomic.Uint64
 	syncing  atomic.Bool
@@ -53,21 +64,34 @@ func NewEngine(dataDir string) *Engine {
 // NewEngineWithHost opens agent-graph.db and scopes default syncing to hostSource
 // unless the persisted sync_all_agents preference is enabled.
 func NewEngineWithHost(dataDir string, hostSource Source) *Engine {
+	return NewEngineWithOptions(dataDir, EngineOptions{
+		HostSource:    hostSource,
+		RetentionDays: 30,
+		MaxSessions:   200,
+	})
+}
+
+// NewEngineWithOptions opens agent-graph.db with full retention and redaction options.
+func NewEngineWithOptions(dataDir string, opts EngineOptions) *Engine {
 	dbPath := ResolveGraphDBPath(dataDir)
 	store, err := OpenStore(dbPath)
 	if err != nil {
 		log.Printf("agent-trace-viewer: agent graph store disabled: %v", err)
 		return nil
 	}
+	store.SetRedactEnabled(!opts.DisableRedact)
 	e := &Engine{
-		store:       store,
-		hostSource:  hostSource,
-		ag:          newAntigravitySyncer(),
-		dsh:         newDSHSyncer(),
-		codex:       newCodexSyncer(),
-		subscribers: make(map[int]func()),
-		trigger:     make(chan struct{}, 1),
-		done:        make(chan struct{}),
+		store:         store,
+		dbPath:        dbPath,
+		hostSource:    opts.HostSource,
+		retentionDays: opts.RetentionDays,
+		maxSessions:   opts.MaxSessions,
+		ag:            newAntigravitySyncer(),
+		dsh:           newDSHSyncer(),
+		codex:         newCodexSyncer(),
+		subscribers:   make(map[int]func()),
+		trigger:       make(chan struct{}, 1),
+		done:          make(chan struct{}),
 	}
 	e.revision.Store(1)
 	e.wg.Add(1)
@@ -182,6 +206,7 @@ func (e *Engine) loop() {
 	defer e.wg.Done()
 
 	e.runSyncPass(true)
+	e.runMaintenance()
 
 	nextInterval := func() time.Duration {
 		if e.store != nil && e.store.HasRunningSessions() {
@@ -192,6 +217,8 @@ func (e *Engine) loop() {
 
 	timer := time.NewTimer(nextInterval())
 	defer timer.Stop()
+	pruneTicker := time.NewTicker(6 * time.Hour)
+	defer pruneTicker.Stop()
 
 	resetTimer := func() {
 		if !timer.Stop() {
@@ -210,6 +237,8 @@ func (e *Engine) loop() {
 		case <-e.trigger:
 			e.runSyncPass(true)
 			resetTimer()
+		case <-pruneTicker.C:
+			e.runMaintenance()
 		case <-timer.C:
 			e.runSyncPass(false)
 			timer.Reset(nextInterval())
@@ -217,21 +246,44 @@ func (e *Engine) loop() {
 	}
 }
 
+func (e *Engine) runMaintenance() {
+	if e.store == nil {
+		return
+	}
+	pruned, err := e.store.PruneOldSessions(e.retentionDays, e.maxSessions)
+	if err != nil {
+		log.Printf("agent-trace-viewer: prune error: %v", err)
+		return
+	}
+	if err := e.store.MaybeVacuum(pruned, e.dbPath); err != nil {
+		log.Printf("agent-trace-viewer: vacuum error: %v", err)
+	}
+	if pruned > 0 {
+		log.Printf("agent-trace-viewer: pruned %d expired/excess sessions", pruned)
+		e.notify()
+	}
+}
+
 func (e *Engine) runSyncPass(forceNotify bool) {
 	var allowedIDs map[string]bool
-	if e.store != nil && e.store.ManualSyncOnly() {
+	manualOnly := e.store != nil && e.store.ManualSyncOnly()
+	if manualOnly {
 		allowedIDs = e.store.PinnedSyncIDs()
+	}
+	var minModTime time.Time
+	if !manualOnly && e.retentionDays > 0 {
+		minModTime = time.Now().Add(-time.Duration(e.retentionDays) * 24 * time.Hour)
 	}
 	e.syncing.Store(true)
 	var changedAG, changedDSH, changedCodex bool
 	if e.shouldSyncSource(SourceAntigravity) {
-		changedAG, _ = e.ag.sync(e.store, allowedIDs)
+		changedAG, _ = e.ag.syncWithCutoff(e.store, allowedIDs, minModTime)
 	}
 	if e.shouldSyncSource(SourceDeepSeekDSH) {
-		changedDSH, _ = e.dsh.sync(e.store, allowedIDs)
+		changedDSH, _ = e.dsh.syncWithCutoff(e.store, allowedIDs, minModTime)
 	}
 	if e.shouldSyncSource(SourceCodex) {
-		changedCodex, _ = e.codex.sync(e.store, allowedIDs)
+		changedCodex, _ = e.codex.syncWithCutoff(e.store, allowedIDs, minModTime)
 	}
 	e.syncing.Store(false)
 

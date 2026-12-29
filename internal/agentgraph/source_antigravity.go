@@ -147,6 +147,10 @@ func (ag *antigravitySyncer) clearStampsFor(ids map[string]bool) {
 }
 
 func (ag *antigravitySyncer) sync(store *Store, allowedIDs map[string]bool) (bool, error) {
+	return ag.syncWithCutoff(store, allowedIDs, time.Time{})
+}
+
+func (ag *antigravitySyncer) syncWithCutoff(store *Store, allowedIDs map[string]bool, minModTime time.Time) (bool, error) {
 	if ag == nil || ag.brainDir == "" {
 		return false, nil
 	}
@@ -181,6 +185,9 @@ func (ag *antigravitySyncer) sync(store *Store, allowedIDs map[string]bool) (boo
 		tp := filepath.Join(ag.brainDir, sid, ".system_generated", "logs", "transcript.jsonl")
 		info, statErr := os.Stat(tp)
 		if statErr != nil || info.IsDir() || info.Size() == 0 {
+			continue
+		}
+		if allowedIDs == nil && !minModTime.IsZero() && info.ModTime().Before(minModTime) {
 			continue
 		}
 		c := candidate{

@@ -221,6 +221,49 @@ func toolDefinitions() []map[string]any {
 			},
 		},
 		{
+			"name":        "get_failed_steps",
+			"title":       "Get Failed Steps",
+			"description": "Inspect failed tool or command steps in an agent session (defaults to the active or latest session).",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"sessionId": map[string]any{"type": "string", "description": "Optional session ID (defaults to active/latest)."},
+					"limit":     map[string]any{"type": "integer", "description": "Maximum number of failed steps (default 20)."},
+				},
+			},
+		},
+		{
+			"name":        "get_slowest_steps",
+			"title":       "Get Slowest Steps",
+			"description": "List the slowest tool or command steps in an agent session or specific turn.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"sessionId":  map[string]any{"type": "string", "description": "Optional session ID (defaults to active/latest)."},
+					"turnNumber": map[string]any{"type": "integer", "description": "Optional turn number filter."},
+					"limit":      map[string]any{"type": "integer", "description": "Maximum number of steps (default 10)."},
+				},
+			},
+		},
+		{
+			"name":        "get_modified_files",
+			"title":       "Get Modified Files",
+			"description": "Aggregate files written/edited/deleted (and optionally read) during an agent session.",
+			"inputSchema": map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"sessionId":    map[string]any{"type": "string", "description": "Optional session ID (defaults to active/latest)."},
+					"includeReads": map[string]any{"type": "boolean", "description": "Include file read operations (default false)."},
+				},
+			},
+		},
+		{
+			"name":        "app_status",
+			"description": "App-only: lightweight sync revision and running session count for polling.",
+			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
+			"_meta":       appOnly,
+		},
+		{
 			"name":        "app_list_sessions",
 			"description": "App-only: list synced sessions for the Agent Trace Viewer UI.",
 			"inputSchema": map[string]any{
@@ -244,6 +287,7 @@ func toolDefinitions() []map[string]any {
 					"collapsed":      map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 					"fullSteps":      map[string]any{"type": "object", "additionalProperties": map[string]any{"type": "boolean"}},
 					"useDefaultFold": map[string]any{"type": "boolean"},
+					"ifNoneMatch":    map[string]any{"type": "string"},
 				},
 				"required": []string{"sessionId"},
 			},
@@ -374,6 +418,78 @@ func (s *Server) callTool(name string, rawArgs json.RawMessage) map[string]any {
 				sess.Status, title, sess.Source, sess.TurnCount, sess.StepCount, sess.SubagentCount, sess.ID)
 		}
 		return toolOK(strings.TrimSpace(b.String()), resp)
+
+	case "get_failed_steps":
+		var args struct {
+			SessionID string `json:"sessionId"`
+			Limit     int    `json:"limit"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError(err.Error())
+		}
+		rootID, items, err := s.svc.GetFailedSteps(args.SessionID, args.Limit)
+		if err != nil {
+			return toolError(err.Error())
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Found %d failed steps in session %s:\n", len(items), rootID)
+		for _, it := range items {
+			exitStr := ""
+			if it.ExitCode != nil {
+				exitStr = fmt.Sprintf(" exit=%d", *it.ExitCode)
+			}
+			target := it.TargetPath
+			if target == "" {
+				target = it.CommandRaw
+			}
+			if len(target) > 120 {
+				target = target[:120] + "…"
+			}
+			fmt.Fprintf(&b, "- T%d Step %d [%s%s] %s (%s) %s\n", it.TurnNumber, it.StepNumber, it.Status, exitStr, it.Title, it.ToolName, target)
+		}
+		return toolOK(strings.TrimSpace(b.String()), map[string]any{"sessionId": rootID, "items": items})
+
+	case "get_slowest_steps":
+		var args struct {
+			SessionID  string `json:"sessionId"`
+			TurnNumber int    `json:"turnNumber"`
+			Limit      int    `json:"limit"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError(err.Error())
+		}
+		rootID, items, err := s.svc.GetSlowestSteps(args.SessionID, args.TurnNumber, args.Limit)
+		if err != nil {
+			return toolError(err.Error())
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Top %d slowest steps in session %s:\n", len(items), rootID)
+		for _, it := range items {
+			fmt.Fprintf(&b, "- %dms | T%d Step %d | %s (%s) | status=%s\n", it.DurationMs, it.TurnNumber, it.StepNumber, it.Title, it.ToolName, it.Status)
+		}
+		return toolOK(strings.TrimSpace(b.String()), map[string]any{"sessionId": rootID, "items": items})
+
+	case "get_modified_files":
+		var args struct {
+			SessionID    string `json:"sessionId"`
+			IncludeReads bool   `json:"includeReads"`
+		}
+		if err := json.Unmarshal(rawArgs, &args); err != nil {
+			return toolError(err.Error())
+		}
+		rootID, items, err := s.svc.GetModifiedFiles(args.SessionID, args.IncludeReads)
+		if err != nil {
+			return toolError(err.Error())
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "Found %d files in session %s:\n", len(items), rootID)
+		for _, it := range items {
+			fmt.Fprintf(&b, "- %s (writes=%d reads=%d failed=%t turns=%v)\n", it.Path, it.WriteCount, it.ReadCount, it.Failed, it.Turns)
+		}
+		return toolOK(strings.TrimSpace(b.String()), map[string]any{"sessionId": rootID, "items": items})
+
+	case "app_status":
+		return toolOK("ok", s.svc.Status())
 
 	case "app_list_sessions":
 		var args api.ListSessionsRequest

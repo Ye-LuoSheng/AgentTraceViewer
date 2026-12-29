@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { kindLabel, statusLabel, type Messages } from '../i18n';
+import { kindLabel, statusLabel, type Lang, type Messages } from '../i18n';
+import { localizeNode } from '../localize';
 import {
   formatDuration,
   formatTokens,
@@ -12,6 +13,7 @@ import { CodeBlock } from './CodeBlock';
 
 interface DetailDrawerProps {
   node: GraphNode;
+  lang: Lang;
   messages: Messages;
   canOpenFile?: boolean;
   onOpenFile?: (path: string) => void;
@@ -20,6 +22,7 @@ interface DetailDrawerProps {
 
 export const DetailDrawer: React.FC<DetailDrawerProps> = ({
   node,
+  lang,
   messages: m,
   canOpenFile,
   onOpenFile,
@@ -45,6 +48,7 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
     }
   };
 
+  const loc = localizeNode(node, lang, m);
   const accent = nodeAccent(node);
   const failed = isNodeFailed(node);
   const dur = formatDuration(node.durationMs);
@@ -58,17 +62,17 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
           className="node-badge"
           style={{ background: `${accent}26`, color: accent }}
         >
-          {node.badgeLabel || kindLabel(node.kind, m)}
+          {loc.badgeLabel || kindLabel(node.kind, m)}
         </span>
-        <h2 title={node.title}>{node.title || m.detailTitle}</h2>
+        <h2 title={loc.title}>{loc.title || m.detailTitle}</h2>
         <button className="icon-btn" title={m.closeDetail} onClick={onClose}>
           ✕
         </button>
       </div>
 
       <div className="detail-body">
-        {node.plainExplanation && (
-          <div className="detail-explain">{node.plainExplanation}</div>
+        {loc.plainExplanation && (
+          <div className="detail-explain">{loc.plainExplanation}</div>
         )}
 
         <div className="meta-grid">
@@ -165,6 +169,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             variant="command"
             copyLabel={m.copyCommand}
             copiedLabel={m.copied}
+            revealLabel={m.revealSecret}
+            hideLabel={m.hideSecret}
             copied={copiedKey === 'cmd'}
             onCopy={() => copyText('cmd', node.commandRaw)}
           />
@@ -177,6 +183,8 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
             variant="output"
             copyLabel={m.copyOutput}
             copiedLabel={m.copied}
+            revealLabel={m.revealSecret}
+            hideLabel={m.hideSecret}
             copied={copiedKey === 'out'}
             onCopy={() => copyText('out', outputText)}
           />

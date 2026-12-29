@@ -1,7 +1,12 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"os"
+	"sort"
 	"strings"
 
 	"agent-trace-viewer/internal/agentgraph"
@@ -25,7 +30,9 @@ func NewService(engine *agentgraph.Engine, dbPath string) *Service {
 type StatusResponse struct {
 	Revision      uint64            `json:"revision"`
 	Syncing       bool              `json:"syncing"`
+	RunningCount  int               `json:"runningCount"`
 	DBPath        string            `json:"dbPath"`
+	DBSizeBytes   int64             `json:"dbSizeBytes"`
 	HostSource    agentgraph.Source `json:"hostSource"`
 	SyncAllAgents bool              `json:"syncAllAgents"`
 }
@@ -57,6 +64,7 @@ type GetGraphRequest struct {
 	Collapsed      map[string]bool `json:"collapsed,omitempty"`
 	FullSteps      map[string]bool `json:"fullSteps,omitempty"`
 	UseDefaultFold bool            `json:"useDefaultFold,omitempty"`
+	IfNoneMatch    string          `json:"ifNoneMatch,omitempty"`
 }
 
 // GetGraphResponse returns the laid-out execution tree plus effective folding state.
@@ -72,6 +80,49 @@ type GetGraphResponse struct {
 	Layout         agentgraph.GraphLayout `json:"layout"`
 	AllNodes       []agentgraph.GraphNode `json:"allNodes"`
 	Revision       uint64                 `json:"revision"`
+	NotModified    bool                   `json:"notModified,omitempty"`
+	ContentHash    string                 `json:"contentHash,omitempty"`
+}
+
+// FailedStepItem describes one failed tool or server-op step.
+type FailedStepItem struct {
+	SessionID     string `json:"sessionId"`
+	TurnNumber    int    `json:"turnNumber"`
+	StepNumber    int    `json:"stepNumber"`
+	Title         string `json:"title"`
+	ToolName      string `json:"toolName"`
+	Status        string `json:"status"`
+	ExitCode      *int   `json:"exitCode"`
+	DurationMs    int64  `json:"durationMs"`
+	TargetPath    string `json:"targetPath"`
+	CommandRaw    string `json:"commandRaw"`
+	StdoutPreview string `json:"stdoutPreview"`
+}
+
+// SlowestStepItem describes one high-latency tool or server-op step.
+type SlowestStepItem struct {
+	SessionID    string `json:"sessionId"`
+	TurnNumber   int    `json:"turnNumber"`
+	StepNumber   int    `json:"stepNumber"`
+	Title        string `json:"title"`
+	ToolName     string `json:"toolName"`
+	Status       string `json:"status"`
+	DurationMs   int64  `json:"durationMs"`
+	InputTokens  int    `json:"inputTokens"`
+	OutputTokens int    `json:"outputTokens"`
+	TargetPath   string `json:"targetPath"`
+	CommandRaw   string `json:"commandRaw"`
+}
+
+// ModifiedFileItem aggregates file-level tool actions across a session.
+type ModifiedFileItem struct {
+	Path       string   `json:"path"`
+	WriteCount int      `json:"writeCount"`
+	ReadCount  int      `json:"readCount"`
+	Turns      []int    `json:"turns"`
+	Tools      []string `json:"tools"`
+	LastStatus string   `json:"lastStatus"`
+	Failed     bool     `json:"failed"`
 }
 
 // DiscoverResponse returns local discoverable conversations and selective-sync mode.
@@ -92,10 +143,33 @@ func (s *Service) Status() StatusResponse {
 	if s == nil || s.engine == nil {
 		return StatusResponse{DBPath: s.safeDBPath()}
 	}
+	var dbSize int64
+	if s.dbPath != "" {
+		if info, err := os.Stat(s.dbPath); err == nil {
+			dbSize = info.Size()
+		}
+	}
+	runningCount := 0
+	if st := s.engine.Store(); st != nil {
+		hostSource := s.HostSource()
+		summarySource := agentgraph.SourceAll
+		if hostSource != agentgraph.SourceAll && !s.SyncAllAgents() {
+			summarySource = hostSource
+		}
+		if sessions, err := st.ListSessions(summarySource, "", 200); err == nil {
+			for i := range sessions {
+				if sessions[i].Status == agentgraph.StatusRunning || sessions[i].RunningSubagentCount > 0 {
+					runningCount++
+				}
+			}
+		}
+	}
 	return StatusResponse{
 		Revision:      s.engine.Revision(),
 		Syncing:       s.engine.Syncing(),
+		RunningCount:  runningCount,
 		DBPath:        s.dbPath,
+		DBSizeBytes:   dbSize,
 		HostSource:    s.engine.HostSource(),
 		SyncAllAgents: s.engine.SyncAllAgents(),
 	}
@@ -207,6 +281,30 @@ func (s *Service) GetGraph(req GetGraphRequest) (GetGraphResponse, error) {
 		return GetGraphResponse{}, errors.New("sessionId is required")
 	}
 
+	contentHash := ""
+	if sig, sigErr := s.engine.Store().SessionContentSignature(sessionID); sigErr == nil {
+		foldBlob, _ := json.Marshal(struct {
+			ReverseTurns   *bool           `json:"r,omitempty"`
+			Collapsed      map[string]bool `json:"c,omitempty"`
+			FullSteps      map[string]bool `json:"f,omitempty"`
+			UseDefaultFold bool            `json:"d,omitempty"`
+		}{
+			ReverseTurns:   req.ReverseTurns,
+			Collapsed:      req.Collapsed,
+			FullSteps:      req.FullSteps,
+			UseDefaultFold: req.UseDefaultFold,
+		})
+		sum := sha256.Sum256(append([]byte(sig+"|"), foldBlob...))
+		contentHash = hex.EncodeToString(sum[:8])
+		if req.IfNoneMatch != "" && req.IfNoneMatch == contentHash {
+			return GetGraphResponse{
+				NotModified: true,
+				ContentHash: contentHash,
+				Revision:    s.engine.Revision(),
+			}, nil
+		}
+	}
+
 	graph, rootSessionID, err := s.engine.Store().BuildGraph(sessionID)
 	if err != nil {
 		return GetGraphResponse{}, err
@@ -261,7 +359,206 @@ func (s *Service) GetGraph(req GetGraphRequest) (GetGraphResponse, error) {
 		Layout:         layout,
 		AllNodes:       allNodes,
 		Revision:       s.engine.Revision(),
+		ContentHash:    contentHash,
 	}, nil
+}
+
+func (s *Service) resolveTargetSessionID(sessionID string) (string, error) {
+	sid := strings.TrimSpace(sessionID)
+	if sid != "" {
+		return sid, nil
+	}
+	resp, err := s.ListSessions(ListSessionsRequest{Limit: 10})
+	if err != nil {
+		return "", err
+	}
+	if resp.FirstRunningSessionID != "" {
+		return resp.FirstRunningSessionID, nil
+	}
+	if len(resp.Sessions) > 0 {
+		return resp.Sessions[0].ID, nil
+	}
+	return "", errors.New("no synced agent sessions found")
+}
+
+// GetFailedSteps returns failed tool/server-op steps for a session (default: active/latest).
+func (s *Service) GetFailedSteps(sessionID string, limit int) (string, []FailedStepItem, error) {
+	if s == nil || s.engine == nil || s.engine.Store() == nil {
+		return "", nil, errors.New("agent graph store is unavailable")
+	}
+	sid, err := s.resolveTargetSessionID(sessionID)
+	if err != nil {
+		return "", nil, err
+	}
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	graph, rootID, err := s.engine.Store().BuildGraph(sid)
+	if err != nil {
+		return "", nil, err
+	}
+	var out []FailedStepItem
+	for _, n := range graph.Nodes {
+		if n.Kind != agentgraph.NodeTool && n.Kind != agentgraph.NodeServerOp {
+			continue
+		}
+		if !n.IsFailed() {
+			continue
+		}
+		preview := n.StdoutPreview
+		if len(preview) > 400 {
+			preview = preview[:400] + "…"
+		}
+		out = append(out, FailedStepItem{
+			SessionID:     n.SessionID,
+			TurnNumber:    n.TurnNumber,
+			StepNumber:    n.StepNumber,
+			Title:         n.Title,
+			ToolName:      n.ToolName,
+			Status:        n.Status,
+			ExitCode:      n.ExitCode,
+			DurationMs:    n.DurationMs,
+			TargetPath:    n.TargetPath,
+			CommandRaw:    n.CommandRaw,
+			StdoutPreview: preview,
+		})
+		if len(out) >= limit {
+			break
+		}
+	}
+	if out == nil {
+		out = []FailedStepItem{}
+	}
+	return rootID, out, nil
+}
+
+// GetSlowestSteps returns the highest-latency tool/server-op steps for a session.
+func (s *Service) GetSlowestSteps(sessionID string, turnNumber, limit int) (string, []SlowestStepItem, error) {
+	if s == nil || s.engine == nil || s.engine.Store() == nil {
+		return "", nil, errors.New("agent graph store is unavailable")
+	}
+	sid, err := s.resolveTargetSessionID(sessionID)
+	if err != nil {
+		return "", nil, err
+	}
+	if limit <= 0 || limit > 50 {
+		limit = 10
+	}
+	graph, rootID, err := s.engine.Store().BuildGraph(sid)
+	if err != nil {
+		return "", nil, err
+	}
+	var out []SlowestStepItem
+	for _, n := range graph.Nodes {
+		if n.Kind != agentgraph.NodeTool && n.Kind != agentgraph.NodeServerOp {
+			continue
+		}
+		if turnNumber > 0 && n.TurnNumber != turnNumber {
+			continue
+		}
+		if n.DurationMs <= 0 {
+			continue
+		}
+		out = append(out, SlowestStepItem{
+			SessionID:    n.SessionID,
+			TurnNumber:   n.TurnNumber,
+			StepNumber:   n.StepNumber,
+			Title:        n.Title,
+			ToolName:     n.ToolName,
+			Status:       n.Status,
+			DurationMs:   n.DurationMs,
+			InputTokens:  n.InputTokens,
+			OutputTokens: n.OutputTokens,
+			TargetPath:   n.TargetPath,
+			CommandRaw:   n.CommandRaw,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		return out[i].DurationMs > out[j].DurationMs
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	if out == nil {
+		out = []SlowestStepItem{}
+	}
+	return rootID, out, nil
+}
+
+// GetModifiedFiles aggregates written (and optionally read) file paths for a session.
+func (s *Service) GetModifiedFiles(sessionID string, includeReads bool) (string, []ModifiedFileItem, error) {
+	if s == nil || s.engine == nil || s.engine.Store() == nil {
+		return "", nil, errors.New("agent graph store is unavailable")
+	}
+	sid, err := s.resolveTargetSessionID(sessionID)
+	if err != nil {
+		return "", nil, err
+	}
+	graph, rootID, err := s.engine.Store().BuildGraph(sid)
+	if err != nil {
+		return "", nil, err
+	}
+
+	type agg struct {
+		item    ModifiedFileItem
+		turnSet map[int]bool
+		toolSet map[string]bool
+	}
+	byPath := make(map[string]*agg)
+	for _, n := range graph.Nodes {
+		if n.Kind != agentgraph.NodeTool || strings.TrimSpace(n.TargetPath) == "" {
+			continue
+		}
+		isWrite := n.Category == agentgraph.CatFileWrite
+		isRead := n.Category == agentgraph.CatFileRead
+		if !isWrite && !(includeReads && isRead) {
+			continue
+		}
+		p := strings.TrimSpace(n.TargetPath)
+		a, ok := byPath[p]
+		if !ok {
+			a = &agg{
+				item:    ModifiedFileItem{Path: p},
+				turnSet: make(map[int]bool),
+				toolSet: make(map[string]bool),
+			}
+			byPath[p] = a
+		}
+		if isWrite {
+			a.item.WriteCount++
+		} else if isRead {
+			a.item.ReadCount++
+		}
+		if n.TurnNumber > 0 && !a.turnSet[n.TurnNumber] {
+			a.turnSet[n.TurnNumber] = true
+			a.item.Turns = append(a.item.Turns, n.TurnNumber)
+		}
+		if n.ToolName != "" && !a.toolSet[n.ToolName] {
+			a.toolSet[n.ToolName] = true
+			a.item.Tools = append(a.item.Tools, n.ToolName)
+		}
+		a.item.LastStatus = n.Status
+		if n.IsFailed() {
+			a.item.Failed = true
+		}
+	}
+
+	out := make([]ModifiedFileItem, 0, len(byPath))
+	for _, a := range byPath {
+		sort.Ints(a.item.Turns)
+		sort.Strings(a.item.Tools)
+		out = append(out, a.item)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].WriteCount != out[j].WriteCount {
+			return out[i].WriteCount > out[j].WriteCount
+		}
+		if out[i].ReadCount != out[j].ReadCount {
+			return out[i].ReadCount > out[j].ReadCount
+		}
+		return out[i].Path < out[j].Path
+	})
+	return rootID, out, nil
 }
 
 // RefreshSync triggers an immediate background sync pass.

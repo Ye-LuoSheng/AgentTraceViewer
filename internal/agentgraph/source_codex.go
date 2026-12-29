@@ -171,6 +171,10 @@ func (cs *codexSyncer) clearStampsFor(ids map[string]bool) {
 }
 
 func (cs *codexSyncer) sync(store *Store, allowedIDs map[string]bool) (bool, error) {
+	return cs.syncWithCutoff(store, allowedIDs, time.Time{})
+}
+
+func (cs *codexSyncer) syncWithCutoff(store *Store, allowedIDs map[string]bool, minModTime time.Time) (bool, error) {
 	if cs == nil || cs.stateDBPath == "" {
 		return false, nil
 	}
@@ -222,6 +226,9 @@ func (cs *codexSyncer) sync(store *Store, allowedIDs map[string]bool) (bool, err
 			&tr.id, &tr.rolloutPath, &tr.createdAtSec, &tr.updatedAtSec, &tr.source,
 			&tr.cwd, &tr.title, &tr.firstUserMessage, &tr.agentNickname, &tr.agentRole, &tr.archived,
 		) == nil && tr.id != "" {
+			if allowedIDs == nil && !minModTime.IsZero() && tr.updatedAtSec > 0 && time.Unix(tr.updatedAtSec, 0).Before(minModTime) {
+				continue
+			}
 			tr.rolloutPath = stripWinLongPrefix(tr.rolloutPath)
 			tr.cwd = stripWinLongPrefix(tr.cwd)
 			allThreads = append(allThreads, tr)

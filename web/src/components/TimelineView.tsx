@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useLiveNow } from '../hooks/useLiveNow';
-import type { Messages } from '../i18n';
+import type { Lang, Messages } from '../i18n';
+import { localizeNode } from '../localize';
 import {
   formatDuration,
   formatTokens,
@@ -14,6 +15,7 @@ import { NodeIcon } from './NodeIcon';
 interface TimelineViewProps {
   nodes: GraphNode[];
   selectedNodeId: string;
+  lang: Lang;
   messages: Messages;
   onSelectNode: (nodeId: string) => void;
 }
@@ -28,6 +30,7 @@ interface TimelineRow {
 export const TimelineView: React.FC<TimelineViewProps> = ({
   nodes,
   selectedNodeId,
+  lang,
   messages: m,
   onSelectNode,
 }) => {
@@ -183,6 +186,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
 
           <div className="timeline-body">
             {rows.map(({ node, depth, offsetMs, durationMs }) => {
+              const loc = localizeNode(node, lang, m);
               const accent = nodeAccent(node);
               const failed = isNodeFailed(node);
               const selected = node.nodeId === selectedNodeId;
@@ -199,8 +203,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                     <span className="node-icon-badge sm" style={{ background: `${accent}20`, color: accent }}>
                       <NodeIcon node={node} size={11} />
                     </span>
-                    <span className="timeline-row-title" title={node.title}>
-                      {node.title}
+                    <span className="timeline-row-title" title={loc.title}>
+                      {loc.title}
                     </span>
                     {node.hasUsage && totalTok > 0 && (
                       <span className="timeline-tok-pill">{formatTokens(totalTok)}</span>
@@ -214,7 +218,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
                         width: `${widthPct}%`,
                         background: accent,
                       }}
-                      title={`${node.title} · ${formatDuration(durationMs) || '—'}`}
+                      title={`${loc.title} · ${formatDuration(durationMs) || '—'}`}
                     />
                   </div>
                   <div className={`timeline-dur-col${failed ? ' fail' : ''}`}>

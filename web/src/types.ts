@@ -135,6 +135,7 @@ export interface GetGraphRequest {
   collapsed?: Record<string, boolean>;
   fullSteps?: Record<string, boolean>;
   useDefaultFold?: boolean;
+  ifNoneMatch?: string;
 }
 
 export interface GetGraphResponse {
@@ -149,9 +150,11 @@ export interface GetGraphResponse {
   layout: GraphLayout;
   allNodes: GraphNode[];
   revision: number;
+  notModified?: boolean;
+  contentHash?: string;
 }
 
-export type ViewMode = 'graph' | 'timeline' | 'stats' | 'conversation';
+export type ViewMode = 'graph' | 'timeline' | 'stats' | 'conversation' | 'files';
 export type ThemePreference = 'auto' | 'light' | 'dark';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -179,7 +182,9 @@ export interface DiscoverResponse {
 export interface StatusResponse {
   revision: number;
   syncing: boolean;
+  runningCount?: number;
   dbPath: string;
+  dbSizeBytes?: number;
   hostSource: Source;
   syncAllAgents: boolean;
 }
