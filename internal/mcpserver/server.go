@@ -17,7 +17,7 @@ const (
 	appResourceURI = "ui://agent-trace-viewer/app.html"
 	appMimeType    = "text/html;profile=mcp-app"
 	serverName     = "agent-trace-viewer"
-	serverVersion  = "0.1.0"
+	serverVersion  = "0.2.0"
 )
 
 type rpcRequest struct {

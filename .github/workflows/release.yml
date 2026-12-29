@@ -31,10 +31,10 @@ jobs:
       - name: Cross-compile binaries
         run: |
           mkdir -p dist
-          GOOS=windows GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-windows-amd64.exe ./cmd/agent-trace-viewer
-          GOOS=darwin  GOARCH=arm64 go build -trimpath -o dist/agent-trace-viewer-darwin-arm64 ./cmd/agent-trace-viewer
-          GOOS=darwin  GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-darwin-amd64 ./cmd/agent-trace-viewer
-          GOOS=linux   GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-linux-amd64 ./cmd/agent-trace-viewer
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-windows-amd64.exe ./cmd/agent-trace-viewer
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -trimpath -o dist/agent-trace-viewer-darwin-arm64 ./cmd/agent-trace-viewer
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-darwin-amd64 ./cmd/agent-trace-viewer
+          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -trimpath -o dist/agent-trace-viewer-linux-amd64 ./cmd/agent-trace-viewer
 
       - name: Package Antigravity plugin bundles
         run: |

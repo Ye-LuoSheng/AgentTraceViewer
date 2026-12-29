@@ -1,6 +1,6 @@
 {
   "name": "dsh-agent-trace-viewer",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "DeepSeek Harness sidebar plugin for Agent Trace Viewer: visualize local DSH, Antigravity, and Codex execution traces as an interactive graph, waterfall timeline, stats dashboard, and chat flow.",
   "type": "module",
   "main": "lib/index.js",
