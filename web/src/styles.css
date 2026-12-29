@@ -471,13 +471,18 @@ input {
   background: var(--success-soft);
   border: 1px solid rgba(16, 185, 129, 0.38);
   color: #34d399;
+  --shimmer-base: #34d399;
+  --shimmer-hi: #a7f3d0;
   font-weight: 600;
   font-size: 11px;
   white-space: nowrap;
 }
 
-:root[data-theme='light'] .status-running-btn {
-  color: #059669;
+:root[data-theme='light'] .status-running-btn,
+:root[data-theme-override='light'] .status-running-btn {
+  color: #047857;
+  --shimmer-base: #047857;
+  --shimmer-hi: #10b981;
 }
 
 .pulse-dot {
@@ -2581,9 +2586,18 @@ input {
   padding: 1px 7px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--node-accent, #10b981) 32%, transparent);
-  color: var(--node-accent, #10b981);
+  --shimmer-base: var(--node-accent, #34d399);
+  --shimmer-hi: color-mix(in srgb, var(--node-accent, #34d399) 45%, #ffffff);
+  color: var(--shimmer-base);
   background: color-mix(in srgb, var(--node-accent, #10b981) 14%, transparent);
   font-weight: 600;
+}
+
+:root[data-theme='light'] .node-pill.live,
+:root[data-theme-override='light'] .node-pill.live {
+  --shimmer-base: color-mix(in srgb, var(--node-accent, #059669) 78%, #0f172a);
+  --shimmer-hi: color-mix(in srgb, var(--node-accent, #059669) 65%, #ffffff);
+  color: var(--shimmer-base);
 }
 
 .live-dot {
@@ -2662,6 +2676,10 @@ input {
   .cat-row {
     transition: none !important;
   }
+  .shimmer-text {
+    background: none !important;
+    -webkit-text-fill-color: currentColor !important;
+  }
 }
 
 /* ============================================================
@@ -2709,18 +2727,19 @@ input {
 }
 
 .shimmer-text {
+  color: var(--shimmer-base, var(--text-primary));
   background: linear-gradient(
     90deg,
-    currentColor 0%,
-    currentColor 38%,
-    color-mix(in srgb, currentColor 42%, #ffffff) 50%,
-    currentColor 62%,
-    currentColor 100%
+    var(--shimmer-base, var(--text-primary)) 0%,
+    var(--shimmer-base, var(--text-primary)) 36%,
+    var(--shimmer-hi, var(--accent)) 50%,
+    var(--shimmer-base, var(--text-primary)) 64%,
+    var(--shimmer-base, var(--text-primary)) 100%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
   background-clip: text;
-  color: transparent;
+  -webkit-text-fill-color: transparent;
   animation: shimmerText 2.1s linear infinite;
 }
 
