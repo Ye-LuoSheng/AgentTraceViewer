@@ -141,14 +141,17 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   <br />
 
-  Run from the repo root (defaults to DSH sessions only, stores data in `~/.dsh/storages/agent-trace-viewer/`, assigns a free port):
+  Defaults to DSH sessions only, stores data in `~/.dsh/storages/agent-trace-viewer/`, and assigns a free port. On first launch it automatically downloads and SHA-256 verifies the matching backend binary from GitHub Releases into `~/.dsh/cache/agent-trace-viewer/`:
 
   ```bash
-  # Web profile
+  # Prebuilt release tarball (recommended)
+  dsh plugin --profile web add https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest/download/dsh-agent-trace-viewer.tgz
+
+  # Or link from a local clone (development)
   dsh plugin --profile web add link:./dsh-plugin
   ```
 
-  The `desktop` profile is managed by the Electron app, so the CLI refuses to edit it. Add `link:<your-repo-path>/dsh-plugin` on the Plugins page inside DSH Desktop. Restart DSH and click "Agent Graph" in the sidebar.
+  The `desktop` profile is managed by the Electron app, so the CLI refuses to edit it. Add the Release `.tgz` URL above or `link:<your-repo-path>/dsh-plugin` on the Plugins page inside DSH Desktop. Restart DSH and click "Agent Graph" in the sidebar.
 
 </details>
 

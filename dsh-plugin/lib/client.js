@@ -135,6 +135,28 @@ window.__ModuleLoader__.load({
         void load(false);
       }, [load]);
 
+      const iframeRef = React.useRef(null);
+
+      React.useEffect(() => {
+        if (!state.url || typeof document === "undefined") return undefined;
+        const postTheme = () => {
+          const win = iframeRef.current && iframeRef.current.contentWindow;
+          if (!win) return;
+          win.postMessage({ type: "atv:host-theme", theme: detectTheme() }, "*");
+        };
+        const observer = new MutationObserver(postTheme);
+        observer.observe(document.documentElement, {
+          attributes: true,
+          attributeFilter: ["class", "data-theme"],
+        });
+        const mq = window.matchMedia?.("(prefers-color-scheme: light)");
+        if (mq && mq.addEventListener) mq.addEventListener("change", postTheme);
+        return () => {
+          observer.disconnect();
+          if (mq && mq.removeEventListener) mq.removeEventListener("change", postTheme);
+        };
+      }, [state.url]);
+
       if (state.loading) {
         return jsxRuntime.jsx("div", {
           style: {
@@ -185,28 +207,6 @@ window.__ModuleLoader__.load({
           ],
         });
       }
-
-      const iframeRef = React.useRef(null);
-
-      React.useEffect(() => {
-        if (!state.url || typeof document === "undefined") return undefined;
-        const postTheme = () => {
-          const win = iframeRef.current && iframeRef.current.contentWindow;
-          if (!win) return;
-          win.postMessage({ type: "atv:host-theme", theme: detectTheme() }, "*");
-        };
-        const observer = new MutationObserver(postTheme);
-        observer.observe(document.documentElement, {
-          attributes: true,
-          attributeFilter: ["class", "data-theme"],
-        });
-        const mq = window.matchMedia?.("(prefers-color-scheme: light)");
-        if (mq && mq.addEventListener) mq.addEventListener("change", postTheme);
-        return () => {
-          observer.disconnect();
-          if (mq && mq.removeEventListener) mq.removeEventListener("change", postTheme);
-        };
-      }, [state.url]);
 
       const theme = detectTheme();
       const lang = detectLang(getLocale());

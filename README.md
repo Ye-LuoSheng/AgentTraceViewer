@@ -141,14 +141,17 @@ macOS / Linux：
 
   <br />
 
-  在仓库根目录执行（默认只同步 DSH 会话，数据放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配）：
+  默认只同步 DSH 会话，数据放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配；首次启动会自动从 GitHub Releases 下载并校验当前平台的后端二进制到 `~/.dsh/cache/agent-trace-viewer/`：
 
   ```bash
-  # Web profile
+  # 直接安装预构建插件包（推荐，免源码编译）
+  dsh plugin --profile web add https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest/download/dsh-agent-trace-viewer.tgz
+
+  # 或从本地仓库链接（开发调试）
   dsh plugin --profile web add link:./dsh-plugin
   ```
 
-  DSH Desktop 的 `desktop` profile 由 Electron 应用管理，CLI 会拒绝修改。请在桌面端的「插件」页面添加本地路径 `link:<你的仓库目录>/dsh-plugin`。重启 DSH 后，点左侧栏的「Agent 图谱」即可打开。
+  DSH Desktop 的 `desktop` profile 由 Electron 应用管理，CLI 会拒绝修改。请在桌面端的「插件」页面添加上面的 Release `.tgz` 地址或本地路径 `link:<你的仓库目录>/dsh-plugin`。重启 DSH 后，点左侧栏的「Agent 图谱」即可打开。
 
 </details>
 

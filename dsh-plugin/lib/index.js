@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { chmod, mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import net from "node:net";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TypertRemoteService } from "@deepseek-ai/dsh-typert-protocol";
 
@@ -11,6 +13,18 @@ export const inject = ["typert"];
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const EXE_NAME = process.platform === "win32" ? "agent-trace-viewer.exe" : "agent-trace-viewer";
+const PKG_VERSION = (() => {
+  try {
+    const pkg = JSON.parse(readFileSync(join(PKG_DIR, "package.json"), "utf8"));
+    return typeof pkg.version === "string" && pkg.version.trim() ? pkg.version.trim() : "0.2.1";
+  } catch {
+    return "0.2.1";
+  }
+})();
+const RELEASE_BASE_URL = (
+  process.env.AGENT_TRACE_VIEWER_RELEASE_BASE ||
+  "https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/download"
+).replace(/\/+$/, "");
 
 const identity = (value) => value;
 const passthroughSchema = { parse: identity };
@@ -51,18 +65,113 @@ function resolveDshHome() {
   return process.env.DSH_HOME || join(homedir(), ".dsh");
 }
 
+function resolveReleaseAssetName() {
+  const key = `${process.platform}/${process.arch}`;
+  switch (key) {
+    case "win32/x64":
+      return "agent-trace-viewer-windows-amd64.exe";
+    case "darwin/arm64":
+      return "agent-trace-viewer-darwin-arm64";
+    case "darwin/x64":
+      return "agent-trace-viewer-darwin-amd64";
+    case "linux/x64":
+      return "agent-trace-viewer-linux-amd64";
+    case "linux/arm64":
+      return "agent-trace-viewer-linux-arm64";
+    default:
+      return null;
+  }
+}
+
+function resolveVersionedCachePath() {
+  return join(resolveDshHome(), "cache", "agent-trace-viewer", `v${PKG_VERSION}`, EXE_NAME);
+}
+
 function resolveBinaryPath() {
   const candidates = [
     process.env.AGENT_TRACE_VIEWER_BIN,
     resolve(PKG_DIR, "..", "bin", EXE_NAME),
     join(PKG_DIR, "bin", EXE_NAME),
-    join(resolveDshHome(), "cache", "agent-trace-viewer", EXE_NAME),
+    resolveVersionedCachePath(),
   ].filter(Boolean);
 
   for (const p of candidates) {
     if (existsSync(p)) return p;
   }
   return null;
+}
+
+function parseSha256Sums(text, assetName) {
+  for (const line of text.split(/\r?\n/)) {
+    const match = line.trim().match(/^([a-fA-F0-9]{64})\s+\*?(.+)$/);
+    if (!match) continue;
+    const rawFile = match[2].trim();
+    if (rawFile === assetName || basename(rawFile) === assetName) {
+      return match[1].toLowerCase();
+    }
+  }
+  return null;
+}
+
+async function downloadReleaseBinary(logger) {
+  if (process.env.AGENT_TRACE_VIEWER_NO_DOWNLOAD === "1") {
+    throw new Error(
+      `auto-download disabled (AGENT_TRACE_VIEWER_NO_DOWNLOAD=1). Set AGENT_TRACE_VIEWER_BIN to your local ${EXE_NAME}.`,
+    );
+  }
+
+  const assetName = resolveReleaseAssetName();
+  if (!assetName) {
+    throw new Error(
+      `unsupported platform ${process.platform}/${process.arch} for prebuilt binary. Build from source and set AGENT_TRACE_VIEWER_BIN.`,
+    );
+  }
+
+  const tagBase = `${RELEASE_BASE_URL}/v${PKG_VERSION}`;
+  const sumsUrl = `${tagBase}/SHA256SUMS.txt`;
+  const sumsRes = await fetch(sumsUrl, { signal: AbortSignal.timeout(15000) });
+  if (!sumsRes.ok) {
+    throw new Error(`failed to fetch checksums (${sumsRes.status}) from ${sumsUrl}`);
+  }
+  const sumsText = await sumsRes.text();
+  const expectedHash = parseSha256Sums(sumsText, assetName);
+  if (!expectedHash) {
+    throw new Error(`checksum for ${assetName} not found in ${sumsUrl}`);
+  }
+
+  const destPath = resolveVersionedCachePath();
+  logger?.info?.(
+    `[dsh-agent-trace-viewer] downloading ${assetName} (v${PKG_VERSION}) to ${destPath}`,
+  );
+
+  const assetUrl = `${tagBase}/${assetName}`;
+  const binRes = await fetch(assetUrl, { signal: AbortSignal.timeout(120000) });
+  if (!binRes.ok) {
+    throw new Error(`failed to download ${assetName} (${binRes.status}) from ${assetUrl}`);
+  }
+  const buf = Buffer.from(await binRes.arrayBuffer());
+  const actualHash = createHash("sha256").update(buf).digest("hex");
+  if (actualHash !== expectedHash) {
+    throw new Error(
+      `SHA-256 mismatch for ${assetName}: expected ${expectedHash}, got ${actualHash}`,
+    );
+  }
+
+  await mkdir(dirname(destPath), { recursive: true });
+  const tmpPath = `${destPath}.tmp.${process.pid}.${Date.now()}`;
+  try {
+    await writeFile(tmpPath, buf);
+    if (process.platform !== "win32") {
+      await chmod(tmpPath, 0o755);
+    }
+    await rename(tmpPath, destPath);
+  } catch (err) {
+    await unlink(tmpPath).catch(() => {});
+    throw err;
+  }
+
+  logger?.info?.(`[dsh-agent-trace-viewer] verified and cached ${assetName} at ${destPath}`);
+  return destPath;
 }
 
 function allocateFreePort() {
@@ -121,12 +230,24 @@ class TraceViewerRunner {
   }
 
   async #startInternal() {
-    const binPath = resolveBinaryPath();
+    let binPath = resolveBinaryPath();
     if (!binPath) {
-      const msg = `agent-trace-viewer binary not found (${EXE_NAME}). Run scripts/build.ps1 or set AGENT_TRACE_VIEWER_BIN.`;
-      this.lastError = msg;
-      this.logger?.warn?.(`[dsh-agent-trace-viewer] ${msg}`);
-      return { ok: false, url: null, error: msg };
+      try {
+        binPath = await downloadReleaseBinary(this.logger);
+      } catch (err) {
+        const legacyCache = join(resolveDshHome(), "cache", "agent-trace-viewer", EXE_NAME);
+        if (existsSync(legacyCache)) {
+          this.logger?.warn?.(
+            `[dsh-agent-trace-viewer] release download failed (${err?.message || String(err)}); falling back to cached ${legacyCache}`,
+          );
+          binPath = legacyCache;
+        } else {
+          const msg = `agent-trace-viewer binary not found (${EXE_NAME}) and download failed: ${err?.message || String(err)}. You can set AGENT_TRACE_VIEWER_BIN manually.`;
+          this.lastError = msg;
+          this.logger?.warn?.(`[dsh-agent-trace-viewer] ${msg}`);
+          return { ok: false, url: null, error: msg };
+        }
+      }
     }
 
     let port;
