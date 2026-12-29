@@ -2,9 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
   Bot,
-  ChevronDown,
   ChevronRight,
-  Loader2,
   Search,
   User,
   Workflow,
@@ -20,6 +18,7 @@ import {
   type GraphNode,
 } from '../types';
 import { NodeIcon } from './NodeIcon';
+import { PixelLoader } from './PixelLoader';
 
 const INTERNAL_TOOLS = new Set([
   'exit_plan_mode',
@@ -266,19 +265,23 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
             }
           }}
         >
-          {hasInline &&
-            (open ? (
-              <ChevronDown size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-            ) : (
-              <ChevronRight size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-            ))}
+          {hasInline && (
+            <ChevronRight
+              size={12}
+              className={`conv-chevron${open ? ' open' : ''}`}
+              style={{ color: 'var(--text-muted)', flexShrink: 0 }}
+            />
+          )}
           <span className="node-icon-badge sm" style={{ background: `${acc}20`, color: acc }}>
-            {running ? <Loader2 size={11} className="spinning" /> : <NodeIcon node={s} size={11} />}
+            {running ? <PixelLoader size={10} /> : <NodeIcon node={s} size={11} />}
           </span>
           <span className="conv-step-title">{s.title}</span>
           {running ? (
             <span className="node-pill live">
-              {stepDurMs > 0 ? m.runningElapsed(formatDuration(stepDurMs)) : m.statusRunning}
+              <span className="live-dot" />
+              <span className="shimmer-text tabular-nums">
+                {stepDurMs > 0 ? m.runningElapsed(formatDuration(stepDurMs)) : m.statusRunning}
+              </span>
             </span>
           ) : (
             stepDurMs > 0 && <span className="node-pill">{formatDuration(stepDurMs)}</span>
@@ -292,23 +295,27 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
           )}
         </button>
 
-        {open && (
-          <div className="conv-step-inline">
-            {s.targetPath && (
-              <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
-                {s.targetPath}
+        {hasInline && (
+          <div className={`conv-accordion${open ? ' open' : ''}`}>
+            <div className="conv-accordion-inner">
+              <div className="conv-step-inline" style={{ marginTop: 4 }}>
+                {s.targetPath && (
+                  <div style={{ fontFamily: 'var(--font-mono)', fontSize: 10.5, color: 'var(--text-secondary)', wordBreak: 'break-all' }}>
+                    {s.targetPath}
+                  </div>
+                )}
+                {s.commandRaw && <pre className="conv-inline-code">{s.commandRaw}</pre>}
+                {s.stdoutPreview && <pre className="conv-inline-code">{s.stdoutPreview}</pre>}
+                <div className="conv-inline-actions">
+                  <button
+                    type="button"
+                    className="mini-btn"
+                    onClick={() => onSelectNode(s.nodeId)}
+                  >
+                    {m.convViewDetail}
+                  </button>
+                </div>
               </div>
-            )}
-            {s.commandRaw && <pre className="conv-inline-code">{s.commandRaw}</pre>}
-            {s.stdoutPreview && <pre className="conv-inline-code">{s.stdoutPreview}</pre>}
-            <div className="conv-inline-actions">
-              <button
-                type="button"
-                className="mini-btn"
-                onClick={() => onSelectNode(s.nodeId)}
-              >
-                {m.convViewDetail}
-              </button>
             </div>
           </div>
         )}
@@ -467,7 +474,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                                       className="conv-step-row internal"
                                       onClick={() => toggleGroup(entry.key)}
                                     >
-                                      {isExp ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                      <ChevronRight
+                                        size={12}
+                                        className={`conv-chevron${isExp ? ' open' : ''}`}
+                                      />
                                       <Workflow size={12} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
                                       <span className="conv-step-title">
                                         {m.convInternalGroup(entry.items.length)}
@@ -476,11 +486,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                                         <span className="node-pill">{formatDuration(entry.totalDurMs)}</span>
                                       )}
                                     </button>
-                                    {isExp && (
-                                      <div className="conv-step-children" style={{ marginTop: 4 }}>
-                                        {entry.items.map(renderSingleStep)}
+                                    <div className={`conv-accordion${isExp ? ' open' : ''}`}>
+                                      <div className="conv-accordion-inner">
+                                        <div className="conv-step-children" style={{ marginTop: 4 }}>
+                                          {entry.items.map(renderSingleStep)}
+                                        </div>
                                       </div>
-                                    )}
+                                    </div>
                                   </div>
                                 );
                               }
@@ -494,7 +506,10 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                                     className={`conv-step-row merged-group${entry.failed ? ' failed' : ''}`}
                                     onClick={() => toggleGroup(entry.key)}
                                   >
-                                    {isExp ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+                                    <ChevronRight
+                                      size={12}
+                                      className={`conv-chevron${isExp ? ' open' : ''}`}
+                                    />
                                     <span
                                       className="node-icon-badge sm"
                                       style={{ background: `${acc}20`, color: acc }}
@@ -508,11 +523,13 @@ export const ConversationView: React.FC<ConversationViewProps> = ({
                                     )}
                                     {entry.failed && <span className="node-pill fail">{m.statusFailed}</span>}
                                   </button>
-                                  {isExp && (
-                                    <div className="conv-step-children" style={{ marginTop: 4 }}>
-                                      {entry.items.map(renderSingleStep)}
+                                  <div className={`conv-accordion${isExp ? ' open' : ''}`}>
+                                    <div className="conv-accordion-inner">
+                                      <div className="conv-step-children" style={{ marginTop: 4 }}>
+                                        {entry.items.map(renderSingleStep)}
+                                      </div>
                                     </div>
-                                  )}
+                                  </div>
                                 </div>
                               );
                             })}

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Search, Trash2, X } from 'lucide-react';
+import { useGlideIndicator } from '../hooks/useGlideIndicator';
 import type { Lang, Messages } from '../i18n';
 import {
   compactPath,
@@ -8,6 +9,7 @@ import {
   sourceLabel,
   type Session,
 } from '../types';
+import { PixelLoader } from './PixelLoader';
 
 interface SessionPickerProps {
   sessions: Session[];
@@ -30,6 +32,7 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
   const [query, setQuery] = useState('');
   const rootRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const pickerGlide = useGlideIndicator<HTMLDivElement>();
 
   const selected = useMemo(
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
@@ -49,7 +52,10 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
   }, [sessions, query]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      pickerGlide.onListLeave();
+      return;
+    }
     inputRef.current?.focus();
     const onDocDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
@@ -67,7 +73,11 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
       document.removeEventListener('mousedown', onDocDown);
       window.removeEventListener('keydown', onKey);
     };
-  }, [open]);
+  }, [open, pickerGlide.onListLeave]);
+
+  useEffect(() => {
+    pickerGlide.onListLeave();
+  }, [query, pickerGlide.onListLeave]);
 
   const activeAccent = selected ? sourceAccent(selected.source) : '#64748b';
   const activeRunning = selected
@@ -83,7 +93,7 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
         title={selected?.title || m.selectSession}
       >
         {activeRunning ? (
-          <span className="pulse-dot" />
+          <PixelLoader size={11} className="pixel-running" />
         ) : (
           <span className="pill-dot" style={{ background: activeAccent }} />
         )}
@@ -118,7 +128,12 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
               </button>
             )}
           </div>
-          <div className="picker-list">
+          <div
+            className="picker-list"
+            ref={pickerGlide.listRef}
+            onMouseLeave={pickerGlide.onListLeave}
+          >
+            <div className="glide-pill" style={pickerGlide.glideStyle} aria-hidden="true" />
             {filtered.length === 0 ? (
               <div className="picker-empty">{m.noSessions}</div>
             ) : (
@@ -130,6 +145,7 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
                   <div
                     key={s.id}
                     className={`picker-item${isSel ? ' selected' : ''}`}
+                    onMouseEnter={(e) => pickerGlide.onItemEnter(e.currentTarget)}
                     onClick={() => {
                       onSelect(s.id);
                       setOpen(false);
@@ -138,7 +154,7 @@ export const SessionPicker: React.FC<SessionPickerProps> = ({
                   >
                     <div className="session-stripe" style={{ background: acc }} />
                     <div className="picker-item-top">
-                      {isRun && <span className="pulse-dot" />}
+                      {isRun && <PixelLoader size={11} className="pixel-running" />}
                       <span className="picker-item-title" title={s.title || s.nativeSessionId}>
                         {s.title || s.nativeSessionId}
                       </span>

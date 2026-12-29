@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
 import {
   BarChart3,
   Clock,
@@ -14,10 +14,12 @@ import {
 import { ConversationView } from './components/ConversationView';
 import { DetailDrawer } from './components/DetailDrawer';
 import { GraphCanvas } from './components/GraphCanvas';
+import { PixelLoader } from './components/PixelLoader';
 import { SessionPicker } from './components/SessionPicker';
 import { StatsView } from './components/StatsView';
 import { SyncModal } from './components/SyncModal';
 import { TimelineView } from './components/TimelineView';
+import { useGlideIndicator } from './hooks/useGlideIndicator';
 import { getMessages, statusLabel } from './i18n';
 import { appReducer, detectLang, initialAppState } from './state';
 import { initTransport, type TraceTransport } from './transport';
@@ -37,8 +39,35 @@ export const App: React.FC = () => {
   const [transport, setTransport] = React.useState<TraceTransport | null>(null);
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const lastLoadedSessionRef = useRef('');
+  const segContainerRef = useRef<HTMLDivElement | null>(null);
+  const segBtnRefs = useRef<Partial<Record<ViewMode, HTMLButtonElement | null>>>({});
+  const [segActiveRect, setSegActiveRect] = React.useState<{ left: number; width: number; ready: boolean }>({
+    left: 0,
+    width: 0,
+    ready: false,
+  });
+  const [segHoverRect, setSegHoverRect] = React.useState<{ left: number; width: number; visible: boolean }>({
+    left: 0,
+    width: 0,
+    visible: false,
+  });
+  const sidebarGlide = useGlideIndicator<HTMLDivElement>();
 
   const m = useMemo(() => getMessages(state.lang), [state.lang]);
+
+  useLayoutEffect(() => {
+    const container = segContainerRef.current;
+    if (!container) return;
+    const measure = () => {
+      const btn = segBtnRefs.current[state.viewMode];
+      if (!btn) return;
+      setSegActiveRect({ left: btn.offsetLeft, width: btn.offsetWidth, ready: true });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, [state.viewMode, state.lang, state.fullscreen]);
 
   const effectiveTheme = state.themePref === 'auto' ? state.hostTheme : state.themePref;
 
@@ -442,13 +471,44 @@ export const App: React.FC = () => {
               onDelete={handleDeleteSession}
             />
 
-            <div className="view-segmented" role="tablist">
+            <div
+              className="view-segmented"
+              role="tablist"
+              ref={segContainerRef}
+              onMouseLeave={() => setSegHoverRect((cur) => (cur.visible ? { ...cur, visible: false } : cur))}
+            >
+              <span
+                className="seg-hover-pill"
+                aria-hidden="true"
+                style={{
+                  transform: `translateX(${segHoverRect.left}px)`,
+                  width: segHoverRect.width,
+                  opacity: segHoverRect.visible ? 1 : 0,
+                }}
+              />
+              {segActiveRect.ready && (
+                <span
+                  className="seg-active-pill"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(${segActiveRect.left}px)`,
+                    width: segActiveRect.width,
+                  }}
+                />
+              )}
               {viewTabs.map((tab) => (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    segBtnRefs.current[tab.id] = el;
+                  }}
                   role="tab"
                   aria-selected={state.viewMode === tab.id}
                   className={`seg-btn${state.viewMode === tab.id ? ' active' : ''}`}
+                  onMouseEnter={(e) => {
+                    const el = e.currentTarget;
+                    setSegHoverRect({ left: el.offsetLeft, width: el.offsetWidth, visible: true });
+                  }}
                   onClick={() => dispatch({ type: 'SET_VIEW_MODE', viewMode: tab.id })}
                 >
                   {tab.icon}
@@ -489,10 +549,12 @@ export const App: React.FC = () => {
 
             {state.runningCount > 0 && (
               <button className="status-running-btn" onClick={handleJumpRunning}>
-                <span className="pulse-dot" />
-                {state.runningSubCount > 0
-                  ? m.runningWithSub(state.runningCount, state.runningSubCount)
-                  : m.runningBadge(state.runningCount)}
+                <PixelLoader size={12} />
+                <span className="shimmer-text">
+                  {state.runningSubCount > 0
+                    ? m.runningWithSub(state.runningCount, state.runningSubCount)
+                    : m.runningBadge(state.runningCount)}
+                </span>
               </button>
             )}
 
@@ -564,7 +626,12 @@ export const App: React.FC = () => {
       <main className="workspace-main">
         {state.sidebarOpen && !state.fullscreen && (
           <aside className="session-sidebar">
-            <div className="sidebar-list">
+            <div
+              className="sidebar-list"
+              ref={sidebarGlide.listRef}
+              onMouseLeave={sidebarGlide.onListLeave}
+            >
+              <div className="glide-pill" style={sidebarGlide.glideStyle} aria-hidden="true" />
               {state.sessions.length === 0 ? (
                 <div style={{ padding: 18, textAlign: 'center', color: 'var(--text-muted)', fontSize: 12 }}>
                   {m.emptyTitle}
@@ -578,11 +645,12 @@ export const App: React.FC = () => {
                     <div
                       key={s.id}
                       className={`session-item${selected ? ' selected' : ''}`}
+                      onMouseEnter={(e) => sidebarGlide.onItemEnter(e.currentTarget)}
                       onClick={() => dispatch({ type: 'SELECT_SESSION', sessionId: s.id })}
                     >
                       <div className="session-stripe" style={{ background: accent }} />
                       <div className="session-row-top">
-                        {active && <span className="pulse-dot" />}
+                        {active && <PixelLoader size={11} className="pixel-running" />}
                         <span className="session-title" title={s.title || s.nativeSessionId}>
                           {s.title || s.nativeSessionId}
                         </span>

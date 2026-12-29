@@ -5,7 +5,6 @@ import {
   Crosshair,
   Expand,
   FoldVertical,
-  Loader2,
   Maximize2,
   Radio,
   Search,
@@ -31,6 +30,7 @@ import {
   type ToolCategoryValue,
 } from '../types';
 import { NodeIcon } from './NodeIcon';
+import { PixelLoader } from './PixelLoader';
 
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 2.2;
@@ -1306,7 +1306,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
           <div className="node-header" style={{ paddingRight: pn.childCount > 0 ? 34 : 0 }}>
             <span className="node-icon-badge" style={{ background: `${accent}20`, color: accent }}>
               {running ? (
-                <Loader2 size={12} className="spinning" />
+                <PixelLoader size={12} />
               ) : (
                 <NodeIcon node={node} size={13} />
               )}
@@ -1357,7 +1357,7 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
         <div className="node-header">
           <span className="node-icon-badge" style={{ background: `${accent}20`, color: accent }}>
             {running ? (
-              <Loader2 size={12} className="spinning" />
+              <PixelLoader size={12} />
             ) : (
               <NodeIcon node={node} size={13} />
             )}
@@ -1377,7 +1377,9 @@ const NodeCard: React.FC<NodeCardProps> = React.memo(
           {running ? (
             <span className="node-pill live">
               <span className="live-dot" />
-              {dur ? m.runningElapsed(dur) : m.statusRunning}
+              <span className="shimmer-text tabular-nums">
+                {dur ? m.runningElapsed(dur) : m.statusRunning}
+              </span>
             </span>
           ) : (
             dur && <span className="node-pill">{dur}</span>

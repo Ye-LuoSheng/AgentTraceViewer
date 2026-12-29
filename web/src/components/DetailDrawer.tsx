@@ -8,6 +8,7 @@ import {
   sourceLabel,
   type GraphNode,
 } from '../types';
+import { CodeBlock } from './CodeBlock';
 
 interface DetailDrawerProps {
   node: GraphNode;
@@ -158,40 +159,37 @@ export const DetailDrawer: React.FC<DetailDrawerProps> = ({
         </div>
 
         {node.commandRaw && (
-          <div className="code-section">
-            <div className="code-section-head">
-              <span>{m.fieldCommand}</span>
-              <button
-                className="mini-btn"
-                onClick={() => copyText('cmd', node.commandRaw)}
-              >
-                {copiedKey === 'cmd' ? m.copied : m.copyCommand}
-              </button>
-            </div>
-            <pre className="code-block">{node.commandRaw}</pre>
-          </div>
+          <CodeBlock
+            title={m.fieldCommand}
+            code={node.commandRaw}
+            variant="command"
+            copyLabel={m.copyCommand}
+            copiedLabel={m.copied}
+            copied={copiedKey === 'cmd'}
+            onCopy={() => copyText('cmd', node.commandRaw)}
+          />
         )}
 
-        <div className="code-section">
-          <div className="code-section-head">
-            <span>{m.fieldOutput}</span>
-            {outputText && (
-              <button
-                className="mini-btn"
-                onClick={() => copyText('out', outputText)}
-              >
-                {copiedKey === 'out' ? m.copied : m.copyOutput}
-              </button>
-            )}
-          </div>
-          {outputText ? (
-            <pre className="code-block">{outputText}</pre>
-          ) : (
+        {outputText ? (
+          <CodeBlock
+            title={m.fieldOutput}
+            code={outputText}
+            variant="output"
+            copyLabel={m.copyOutput}
+            copiedLabel={m.copied}
+            copied={copiedKey === 'out'}
+            onCopy={() => copyText('out', outputText)}
+          />
+        ) : (
+          <div className="code-section">
+            <div className="code-section-head">
+              <span>{m.fieldOutput}</span>
+            </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
               {m.noOutputPreview}
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </aside>
   );

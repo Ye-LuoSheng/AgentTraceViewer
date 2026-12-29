@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import type { Messages } from '../i18n';
 import {
   ToolCategory,
@@ -40,7 +40,51 @@ function categoryLabel(cat: ToolCategoryValue, m: Messages): string {
   }
 }
 
+function categoryColor(cat: ToolCategoryValue): string {
+  return nodeAccent({
+    nodeId: '',
+    parentNodeId: '',
+    kind: 'TOOL',
+    sessionId: '',
+    turnNumber: 0,
+    stepNumber: 0,
+    delegationDepth: 0,
+    title: '',
+    subtitle: '',
+    promptText: '',
+    actionDigest: '',
+    badgeLabel: '',
+    plainExplanation: '',
+    category: cat,
+    source: '',
+    status: 'SUCCESS',
+    cwd: '',
+    hostId: '',
+    toolName: '',
+    targetPath: '',
+    commandRaw: '',
+    stdoutPreview: '',
+    durationMs: 0,
+    exitCode: null,
+    startedAtMs: 0,
+    endedAtMs: 0,
+    turnCount: 0,
+    stepCount: 0,
+    subagentCount: 0,
+    runningSubagentCount: 0,
+    hiddenStepCount: 0,
+    serverOpCount: 0,
+    inputTokens: 0,
+    outputTokens: 0,
+    cacheReadTokens: 0,
+    hasUsage: false,
+  });
+}
+
 export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSelectNode }) => {
+  const [hoveredCat, setHoveredCat] = useState<ToolCategoryValue | null>(null);
+  const [hoveredTurnId, setHoveredTurnId] = useState<string | null>(null);
+
   const stats = useMemo(() => {
     const turns = nodes.filter((n) => n.kind === 'TURN');
     const steps = nodes.filter((n) => n.kind === 'TOOL' || n.kind === 'SERVER_OP');
@@ -115,6 +159,15 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
     };
   }, [nodes]);
 
+  const hoveredTurn = useMemo(
+    () => (hoveredTurnId ? stats.turns.find((t) => t.nodeId === hoveredTurnId) ?? null : null),
+    [hoveredTurnId, stats.turns],
+  );
+  const hoveredCatItem = useMemo(
+    () => (hoveredCat !== null ? stats.categories.find((c) => c.cat === hoveredCat) ?? null : null),
+    [hoveredCat, stats.categories],
+  );
+
   return (
     <div className="panel-view stats-scroll">
       <div className="kpi-grid">
@@ -155,23 +208,43 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
 
       <div className="stats-two-col">
         <section className="stats-card">
-          <h3>{m.statsTurnTokens}</h3>
+          <div className="stats-head-row">
+            <h3>{m.statsTurnTokens}</h3>
+            {hoveredTurn && (
+              <span className="stats-hover-pill">
+                T{hoveredTurn.turnNumber} ·{' '}
+                {formatTokens(
+                  hoveredTurn.inputTokens +
+                    hoveredTurn.outputTokens +
+                    hoveredTurn.cacheReadTokens,
+                )}{' '}
+                tok ({formatTokens(hoveredTurn.inputTokens)} / {formatTokens(hoveredTurn.outputTokens)} /{' '}
+                {formatTokens(hoveredTurn.cacheReadTokens)})
+              </span>
+            )}
+          </div>
           {stats.turns.length === 0 ? (
             <div className="panel-empty-sm">—</div>
           ) : (
-            <div className="turn-bar-chart">
+            <div
+              className="turn-bar-chart"
+              onMouseLeave={() => setHoveredTurnId(null)}
+            >
               {stats.turns.map((t) => {
                 const tot = t.inputTokens + t.outputTokens + t.cacheReadTokens;
                 const hPct = Math.max(4, (tot / stats.maxTurnTok) * 100);
                 const inPct = tot > 0 ? (t.inputTokens / tot) * 100 : 0;
                 const outPct = tot > 0 ? (t.outputTokens / tot) * 100 : 0;
                 const cachePct = tot > 0 ? (t.cacheReadTokens / tot) * 100 : 0;
+                const isHov = hoveredTurnId === t.nodeId;
+                const isDim = hoveredTurnId !== null && !isHov;
                 return (
                   <button
                     key={t.nodeId}
                     type="button"
-                    className="turn-bar-col"
+                    className={`turn-bar-col${isHov ? ' is-hovered' : ''}${isDim ? ' is-dimmed' : ''}`}
                     title={`${t.title} · ${formatTokens(tot)} tok`}
+                    onMouseEnter={() => setHoveredTurnId(t.nodeId)}
                     onClick={() => onSelectNode(t.nodeId)}
                   >
                     <div className="turn-bar-track">
@@ -194,53 +267,58 @@ export const StatsView: React.FC<StatsViewProps> = ({ nodes, messages: m, onSele
           </div>
         </section>
 
-        <section className="stats-card">
-          <h3>{m.statsToolBreakdown}</h3>
+        <section className="stats-card" onMouseLeave={() => setHoveredCat(null)}>
+          <div className="stats-head-row">
+            <h3>{m.statsToolBreakdown}</h3>
+            {hoveredCatItem && (
+              <span className="stats-hover-pill">
+                <i
+                  className="alloc-pill-dot"
+                  style={{ background: categoryColor(hoveredCatItem.cat) }}
+                />
+                {categoryLabel(hoveredCatItem.cat, m)} · {hoveredCatItem.count} (
+                {stats.stepsCount > 0
+                  ? ((hoveredCatItem.count / stats.stepsCount) * 100).toFixed(0)
+                  : 0}
+                %){hoveredCatItem.durMs > 0 ? ` · ${formatDuration(hoveredCatItem.durMs)}` : ''}
+              </span>
+            )}
+          </div>
+          {stats.categories.length > 0 && (
+            <div className="alloc-bar" role="presentation">
+              {stats.categories.map(({ cat, count }) => {
+                const pct = stats.stepsCount > 0 ? (count / stats.stepsCount) * 100 : 0;
+                const color = categoryColor(cat);
+                const isDim = hoveredCat !== null && hoveredCat !== cat;
+                const isHov = hoveredCat === cat;
+                return (
+                  <span
+                    key={cat}
+                    className={`alloc-seg${isHov ? ' is-hovered' : ''}${isDim ? ' is-dimmed' : ''}`}
+                    style={{ width: `${pct}%`, background: color }}
+                    onMouseEnter={() => setHoveredCat(cat)}
+                  />
+                );
+              })}
+            </div>
+          )}
           <div className="cat-breakdown-list">
             {stats.categories.map(({ cat, count, failed, durMs }) => {
               const pct = stats.stepsCount > 0 ? (count / stats.stepsCount) * 100 : 0;
-              const color = nodeAccent({
-                nodeId: '',
-                parentNodeId: '',
-                kind: 'TOOL',
-                sessionId: '',
-                turnNumber: 0,
-                stepNumber: 0,
-                delegationDepth: 0,
-                title: '',
-                subtitle: '',
-                promptText: '',
-                actionDigest: '',
-                badgeLabel: '',
-                plainExplanation: '',
-                category: cat,
-                source: '',
-                status: 'SUCCESS',
-                cwd: '',
-                hostId: '',
-                toolName: '',
-                targetPath: '',
-                commandRaw: '',
-                stdoutPreview: '',
-                durationMs: 0,
-                exitCode: null,
-                startedAtMs: 0,
-                endedAtMs: 0,
-                turnCount: 0,
-                stepCount: 0,
-                subagentCount: 0,
-                runningSubagentCount: 0,
-                hiddenStepCount: 0,
-                serverOpCount: 0,
-                inputTokens: 0,
-                outputTokens: 0,
-                cacheReadTokens: 0,
-                hasUsage: false,
-              });
+              const color = categoryColor(cat);
+              const isDim = hoveredCat !== null && hoveredCat !== cat;
+              const isHov = hoveredCat === cat;
               return (
-                <div key={cat} className="cat-row">
+                <div
+                  key={cat}
+                  className={`cat-row${isHov ? ' is-hovered' : ''}${isDim ? ' is-dimmed' : ''}`}
+                  onMouseEnter={() => setHoveredCat(cat)}
+                >
                   <div className="cat-row-head">
-                    <span>{categoryLabel(cat, m)}</span>
+                    <span className="cat-row-label">
+                      <i className="alloc-pill-dot" style={{ background: color }} />
+                      {categoryLabel(cat, m)}
+                    </span>
                     <span className="cat-row-meta">
                       {count} ({pct.toFixed(0)}%)
                       {durMs > 0 ? ` · ${formatDuration(durMs)}` : ''}
