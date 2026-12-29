@@ -13,6 +13,9 @@
 Reads local session logs from Antigravity, DeepSeek DSH, and Codex, and plots every tool call, duration, and token count per turn.
 
 <p>
+  <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest">
+    <img alt="Release" src="https://img.shields.io/github/v/release/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=3b82f6" />
+  </a>
   <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
@@ -61,9 +64,11 @@ Mockups with synthetic sample data.
   <img alt="Live graph demo (dark)" src="./docs/assets/en/live-demo-dark.svg" width="100%" />
 </details>
 
-### Four views
+### Core views
 
-<img alt="Four views" src="./docs/assets/en/views-light.svg" width="100%" />
+In addition to the four views below, the top bar includes a Files view grouping all file edits and diffs by path.
+
+<img alt="Core views" src="./docs/assets/en/views-light.svg" width="100%" />
 
 <details>
   <summary>Dark</summary>
@@ -80,6 +85,16 @@ Mockups with synthetic sample data.
 | Codex | `~/.codex` | No, open in browser |
 
 ## Install
+
+### Download prebuilt binaries (recommended)
+
+Grab prebuilt packages from [GitHub Releases](https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest) (Windows / macOS arm64 & amd64 / Linux):
+
+- **Antigravity plugin**: Download `agent-trace-viewer-plugin-<os>-<arch>.zip` / `.tar.gz`, extract `agent-trace-viewer/` into `~/.gemini/config/plugins/` (Windows: `%USERPROFILE%\.gemini\config\plugins\`), and restart the `agent-trace-viewer_viewer` server in the Plugins tab.
+- **Standalone app**: Download `agent-trace-viewer-<os>-<arch>(.exe)` and run `serve --open`.
+- Verify checksums with `SHA256SUMS.txt`.
+
+### Build from source
 
 Requires Go 1.26+ and Node.js 20+.
 

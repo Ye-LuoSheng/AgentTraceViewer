@@ -13,6 +13,9 @@
 在本机读取 Antigravity、DeepSeek DSH 和 Codex 的会话日志，把 Agent 每一轮调用了哪些工具、花了多久、用了多少 Token 画成图。
 
 <p>
+  <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest">
+    <img alt="Release" src="https://img.shields.io/github/v/release/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=3b82f6" />
+  </a>
   <img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white" />
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
@@ -61,9 +64,11 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
   <img alt="Live graph demo (dark)" src="./docs/assets/live-demo-dark.svg" width="100%" />
 </details>
 
-### 四个视图
+### 核心视图
 
-<img alt="Four views" src="./docs/assets/views-light.svg" width="100%" />
+除下面四个视图外，顶栏还提供「文件」视图，按路径汇总所有写/改/删记录与 Diff。
+
+<img alt="Core views" src="./docs/assets/views-light.svg" width="100%" />
 
 <details>
   <summary>深色</summary>
@@ -80,6 +85,16 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
 
 ## 安装
+
+### 直接下载（推荐，无需编译）
+
+前往 [GitHub Releases](https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest) 下载对应平台的预编译包（支持 Windows / macOS arm64 & amd64 / Linux）：
+
+- **Antigravity 插件**：下载 `agent-trace-viewer-plugin-<os>-<arch>.zip` / `.tar.gz`，将其中的 `agent-trace-viewer/` 解压到 `~/.gemini/config/plugins/`（Windows 为 `%USERPROFILE%\.gemini\config\plugins\`），然后在 Antigravity 的 Plugins 页签重启 `agent-trace-viewer_viewer` 即可。
+- **独立运行**：下载 `agent-trace-viewer-<os>-<arch>(.exe)`，执行 `serve --open` 启动本地 Web 服务。
+- 可对照同页面的 `SHA256SUMS.txt` 校验文件完整性。
+
+### 从源码构建
 
 需要 Go 1.26+ 和 Node.js 20+。
 
