@@ -20,6 +20,9 @@
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" />
+  <a href="https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/">
+    <img alt="awesome · DSH plugin" src="https://awesome-dsh-plugin.com/badge.svg" />
+  </a>
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
   </a>
@@ -81,7 +84,7 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | 客户端 | 日志位置 | 侧边栏界面 |
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
-| DeepSeek DSH | `~/.dsh` | 支持（插件） |
+| DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
 
 ## 安装
@@ -141,7 +144,8 @@ macOS / Linux：
 
   <br />
 
-  默认只同步 DSH 会话，数据放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配；首次启动会自动从 GitHub Releases 下载并校验当前平台的后端二进制到 `~/.dsh/cache/agent-trace-viewer/`：
+  - **插件市场一键安装（推荐）**：在 `dsh-market` 中搜索 **`AgentTraceViewer`** 即可直接安装（已收录于 [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)）。
+  - **命令行安装**：默认只同步 DSH 会话，数据放在 `~/.dsh/storages/agent-trace-viewer/`，端口自动分配；首次启动会自动从 GitHub Releases 下载并校验当前平台的后端二进制到 `~/.dsh/cache/agent-trace-viewer/`：
 
   ```bash
   # 直接安装预构建插件包（推荐，免源码编译）

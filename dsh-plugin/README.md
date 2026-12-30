@@ -1,5 +1,7 @@
 # dsh-agent-trace-viewer
 
+[![awesome · DSH plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)
+
 DeepSeek Harness (DSH) sidebar plugin for [Agent Trace Viewer](https://github.com/Ye-LuoSheng/AgentTraceViewer).
 
 Visualize local DSH, Antigravity, and Codex execution traces inside DSH with five views:
@@ -10,11 +12,21 @@ Visualize local DSH, Antigravity, and Codex execution traces inside DSH with fiv
 - **Chat flow**: readable turn-by-turn transcript with merged duplicate steps and turn navigation bar.
 - **Files**: modified files summary with diff view and secret redaction toggle.
 
+## Previews
+
+![Graph view and live data flow](./assets/screenshot-1-graph-light.png)
+
+![Core views preview](./assets/screenshot-2-views-light.png)
+
 ## How it works
 
 On open, the plugin launches the local Go backend bound to `127.0.0.1` on an ephemeral free port, reading `~/.dsh` read-only (`--host-source DEEPSEEK_DSH`) and storing its SQLite index under `~/.dsh/storages/agent-trace-viewer/`. By default it only syncs DSH sessions; syncing other local agent logs is opt-in from the UI.
 
 ## Install
+
+Recommended: search **`AgentTraceViewer`** in **dsh-market** (listed on [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) and install with one click.
+
+Or install via CLI:
 
 ```bash
 # Web profile (prebuilt release tarball)

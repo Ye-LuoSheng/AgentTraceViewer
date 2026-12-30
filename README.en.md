@@ -20,6 +20,9 @@ Reads local session logs from Antigravity, DeepSeek DSH, and Codex, and plots ev
   <img alt="React 19" src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=0f172a" />
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-10b981?style=flat-square" />
   <img alt="Platform" src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux-475569?style=flat-square" />
+  <a href="https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/">
+    <img alt="awesome · DSH plugin" src="https://awesome-dsh-plugin.com/badge.svg" />
+  </a>
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
   </a>
@@ -81,7 +84,7 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | Client | Log path | Sidebar UI |
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | Yes (MCP App) |
-| DeepSeek DSH | `~/.dsh` | Yes (plugin) |
+| DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
 | Codex | `~/.codex` | No, open in browser |
 
 ## Install
@@ -141,7 +144,8 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   <br />
 
-  Defaults to DSH sessions only, stores data in `~/.dsh/storages/agent-trace-viewer/`, and assigns a free port. On first launch it automatically downloads and SHA-256 verifies the matching backend binary from GitHub Releases into `~/.dsh/cache/agent-trace-viewer/`:
+  - **Install from plugin market (recommended)**: search **`AgentTraceViewer`** in `dsh-market` (listed on [awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)).
+  - **Install via CLI**: defaults to DSH sessions only, stores data in `~/.dsh/storages/agent-trace-viewer/`, and assigns a free port. On first launch it automatically downloads and SHA-256 verifies the matching backend binary from GitHub Releases into `~/.dsh/cache/agent-trace-viewer/`:
 
   ```bash
   # Prebuilt release tarball (recommended)
