@@ -217,7 +217,11 @@ function createHttpTransport(): TraceTransport {
       });
     },
     refreshSync() {
-      return fetchJSON<StatusResponse>('/api/sync/refresh', { method: 'POST' });
+      return fetchJSON<StatusResponse>('/api/sync/refresh', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+      });
     },
     discoverConversations() {
       return fetchJSON<DiscoverResponse>('/api/sync/candidates');
@@ -284,9 +288,6 @@ function createEnsoTransport(
     mode: 'enso',
     getHostSetupState: () => enso.call('status') as Promise<EnsoSetupState>,
     installHostBinary: () => enso.call('install') as Promise<EnsoSetupState>,
-    openExternal: async () => {
-      await enso.call('openExternal');
-    },
     listSessions(params) {
       const qs = new URLSearchParams();
       if (params.source) qs.set('source', params.source);

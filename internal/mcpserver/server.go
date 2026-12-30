@@ -17,8 +17,20 @@ const (
 	appResourceURI = "ui://agent-trace-viewer/app.html"
 	appMimeType    = "text/html;profile=mcp-app"
 	serverName     = "agent-trace-viewer"
-	serverVersion  = "0.2.4"
+	serverVersion  = "0.2.5"
 )
+
+// Options configures optional MCP server behavior.
+type Options struct {
+	ReadOnly bool
+}
+
+var readOnlyToolNames = map[string]bool{
+	"list_agent_sessions": true,
+	"get_failed_steps":    true,
+	"get_slowest_steps":   true,
+	"get_modified_files":  true,
+}
 
 type rpcRequest struct {
 	JSONRPC string          `json:"jsonrpc"`
@@ -43,22 +55,34 @@ type rpcError struct {
 type Server struct {
 	svc        *api.Service
 	htmlLoader func() string
+	readOnly   bool
 	writeMu    sync.Mutex
 	out        io.Writer
 }
 
 // New creates a Server backed by svc and htmlLoader.
 func New(svc *api.Service, htmlLoader func() string) *Server {
+	return NewWithOptions(svc, htmlLoader, Options{})
+}
+
+// NewWithOptions creates a Server with optional read-only tool restriction.
+func NewWithOptions(svc *api.Service, htmlLoader func() string, opts Options) *Server {
 	return &Server{
 		svc:        svc,
 		htmlLoader: htmlLoader,
+		readOnly:   opts.ReadOnly,
 		out:        os.Stdout,
 	}
 }
 
 // RunStdio processes newline-delimited JSON-RPC messages from os.Stdin until EOF.
 func RunStdio(svc *api.Service, htmlLoader func() string) error {
-	s := New(svc, htmlLoader)
+	return RunStdioWithOptions(svc, htmlLoader, Options{})
+}
+
+// RunStdioWithOptions processes newline-delimited JSON-RPC messages with optional configuration.
+func RunStdioWithOptions(svc *api.Service, htmlLoader func() string, opts Options) error {
+	s := NewWithOptions(svc, htmlLoader, opts)
 	scanner := bufio.NewScanner(os.Stdin)
 	// Allow up to 10 MiB per incoming JSON-RPC request.
 	scanner.Buffer(make([]byte, 64*1024), 10*1024*1024)
@@ -91,19 +115,22 @@ func (s *Server) handleRequest(req rpcRequest) {
 		if version == "" {
 			version = "2025-03-26"
 		}
+		capabilities := map[string]any{
+			"tools": map[string]any{"listChanged": false},
+		}
+		if !s.readOnly {
+			capabilities["resources"] = map[string]any{"subscribe": false, "listChanged": false}
+			capabilities["experimental"] = map[string]any{
+				"io.modelcontextprotocol/ui": map[string]any{},
+			}
+		}
 		s.writeResult(req.ID, map[string]any{
 			"protocolVersion": version,
 			"serverInfo": map[string]any{
 				"name":    serverName,
 				"version": serverVersion,
 			},
-			"capabilities": map[string]any{
-				"tools":     map[string]any{"listChanged": false},
-				"resources": map[string]any{"subscribe": false, "listChanged": false},
-				"experimental": map[string]any{
-					"io.modelcontextprotocol/ui": map[string]any{},
-				},
-			},
+			"capabilities": capabilities,
 		})
 
 	case "notifications/initialized", "initialized", "notifications/cancelled":
@@ -115,6 +142,10 @@ func (s *Server) handleRequest(req rpcRequest) {
 		}
 
 	case "resources/list":
+		if s.readOnly {
+			s.writeResult(req.ID, map[string]any{"resources": []map[string]any{}})
+			return
+		}
 		s.writeResult(req.ID, map[string]any{
 			"resources": []map[string]any{
 				{
@@ -130,6 +161,10 @@ func (s *Server) handleRequest(req rpcRequest) {
 		})
 
 	case "resources/read":
+		if s.readOnly {
+			s.writeError(req.ID, -32002, "resources disabled in read-only mode")
+			return
+		}
 		var params struct {
 			URI string `json:"uri"`
 		}
@@ -160,7 +195,7 @@ func (s *Server) handleRequest(req rpcRequest) {
 		})
 
 	case "tools/list":
-		s.writeResult(req.ID, map[string]any{"tools": toolDefinitions()})
+		s.writeResult(req.ID, map[string]any{"tools": s.toolDefinitions()})
 
 	case "tools/call":
 		var params struct {
@@ -345,7 +380,24 @@ func toolDefinitions() []map[string]any {
 	}
 }
 
+func (s *Server) toolDefinitions() []map[string]any {
+	all := toolDefinitions()
+	if !s.readOnly {
+		return all
+	}
+	filtered := make([]map[string]any, 0, len(readOnlyToolNames))
+	for _, t := range all {
+		if name, ok := t["name"].(string); ok && readOnlyToolNames[name] {
+			filtered = append(filtered, t)
+		}
+	}
+	return filtered
+}
+
 func (s *Server) callTool(name string, rawArgs json.RawMessage) map[string]any {
+	if s.readOnly && !readOnlyToolNames[name] {
+		return toolError("tool not permitted in read-only mode: " + name)
+	}
 	if len(rawArgs) == 0 {
 		rawArgs = json.RawMessage("{}")
 	}

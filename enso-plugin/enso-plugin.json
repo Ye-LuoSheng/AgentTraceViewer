@@ -2,12 +2,13 @@
   "schemaVersion": 1,
   "id": "yeluosheng.agenttrace",
   "name": "Agent Trace Viewer",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "icon": "icon.svg",
   "description": "在侧栏可视化本地 AI Agent（Antigravity、DeepSeek DSH、Codex、Claude Code）的执行轨迹：图谱、时间线、统计、对话流与文件改动五视图，支持 MCP 工具自查。",
   "engines": { "enso": ">=0.2.14" },
   "main": "main.mjs",
-  "permissions": ["ui.view", "ui.openExternal", "mcp.server"],
+  "permissions": ["ui.view", "mcp.server"],
+  "env": ["AGENT_TRACE_VIEWER_BIN"],
   "contributes": {
     "views": [
       { "id": "trace", "title": "Agent Trace", "entry": "view.html", "scope": "global" }
@@ -16,7 +17,6 @@
       { "name": "status", "timeoutMs": 15000 },
       { "name": "install", "timeoutMs": 120000 },
       { "name": "restart", "timeoutMs": 15000 },
-      { "name": "openExternal", "timeoutMs": 10000 },
       { "name": "api", "timeoutMs": 30000 }
     ],
     "mcpServers": [

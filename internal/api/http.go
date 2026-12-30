@@ -4,6 +4,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"fmt"
+	"mime"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -213,10 +214,6 @@ func NewHandlerWithOptions(svc *Service, htmlLoader func() string, opts HandlerO
 		}
 	}
 
-	if authToken == "" && len(allowedHosts) == 0 {
-		return mux
-	}
-
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if len(allowedHosts) > 0 {
 			reqHost := strings.ToLower(strings.TrimSpace(r.Host))
@@ -234,6 +231,43 @@ func NewHandlerWithOptions(svc *Service, htmlLoader func() string, opts HandlerO
 				w.Header().Set("WWW-Authenticate", "Bearer")
 				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 				return
+			}
+		}
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			if sfs := strings.ToLower(strings.TrimSpace(r.Header.Get("Sec-Fetch-Site"))); sfs != "" {
+				if sfs != "same-origin" && sfs != "none" {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden cross-site request"})
+					return
+				}
+			}
+			if origin := strings.TrimSpace(r.Header.Get("Origin")); origin != "" {
+				if strings.EqualFold(origin, "null") {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden origin"})
+					return
+				}
+				u, err := url.Parse(origin)
+				if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden origin"})
+					return
+				}
+				originHost := strings.ToLower(strings.TrimSpace(u.Host))
+				if len(allowedHosts) > 0 {
+					if !allowedHosts[originHost] {
+						writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden origin"})
+						return
+					}
+				} else if originHost != strings.ToLower(strings.TrimSpace(r.Host)) {
+					writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden origin"})
+					return
+				}
+			}
+			if r.Method != http.MethodDelete {
+				mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+				if err != nil || !strings.EqualFold(mediaType, "application/json") {
+					writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "content-type must be application/json"})
+					return
+				}
 			}
 		}
 		mux.ServeHTTP(w, r)

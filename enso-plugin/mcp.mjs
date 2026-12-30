@@ -10,9 +10,9 @@ const PKG_VERSION = (() => {
     const manifest = JSON.parse(readFileSync(join(ROOT, 'enso-plugin.json'), 'utf8'));
     return typeof manifest.version === 'string' && manifest.version.trim()
       ? manifest.version.trim()
-      : '0.2.2';
+      : '0.2.5';
   } catch {
-    return '0.2.2';
+    return '0.2.5';
   }
 })();
 
@@ -35,7 +35,7 @@ if (!binPath) {
   process.exit(1);
 }
 
-const child = spawn(binPath, ['mcp', '--data-dir', join(dataRoot, 'data')], {
+const child = spawn(binPath, ['mcp', '--read-only', '--data-dir', join(dataRoot, 'data')], {
   stdio: 'inherit',
   windowsHide: true,
 });

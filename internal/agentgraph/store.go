@@ -207,6 +207,10 @@ func (s *Store) UpsertSessionBundle(sess Session, events []Event) (bool, error) 
 		return false, err
 	}
 
+	title := sess.Title
+	if s.redactEnabled {
+		title = RedactSecrets(title)
+	}
 	_, err = tx.Exec(`
 		INSERT INTO graph_sessions (
 			id, source, native_session_id, parent_session_id, delegation_depth,
@@ -224,7 +228,7 @@ func (s *Store) UpsertSessionBundle(sess Session, events []Event) (bool, error) 
 			updated_at_ms     = excluded.updated_at_ms
 	`,
 		sess.ID, string(sess.Source), sess.NativeSessionID, sess.ParentSessionID, sess.DelegationDepth,
-		sess.Title, sess.Cwd, sess.HostID, sess.Status, sess.StartedAtMs, sess.EndedAtMs, sess.UpdatedAtMs,
+		title, sess.Cwd, sess.HostID, sess.Status, sess.StartedAtMs, sess.EndedAtMs, sess.UpdatedAtMs,
 	)
 	if err != nil {
 		return false, err

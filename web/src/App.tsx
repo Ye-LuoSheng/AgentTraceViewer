@@ -792,8 +792,8 @@ export const App: React.FC = () => {
             </div>
             <div style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
               {state.lang === 'zh'
-                ? `点击下方按钮将从 GitHub Releases 下载 agent-trace-viewer v${ensoSetup.version || '0.2.4'}${ensoSetup.assetName ? `（${ensoSetup.assetName}）` : ''}，对照 SHA256SUMS.txt 校验后缓存到插件私有目录（卸载插件时一并删除）。仅监听 127.0.0.1 本地回环端口，只读读取本地 Agent 日志。`
-                : `Click below to download agent-trace-viewer v${ensoSetup.version || '0.2.4'}${ensoSetup.assetName ? ` (${ensoSetup.assetName})` : ''} from GitHub Releases, verify its SHA-256 against SHA256SUMS.txt, and store it in the plugin data directory (removed on uninstall). It binds to 127.0.0.1 only and reads local agent logs read-only.`}
+                ? `点击下方按钮将从 GitHub Releases 下载 agent-trace-viewer v${ensoSetup.version || '0.2.5'}${ensoSetup.assetName ? `（${ensoSetup.assetName}）` : ''}，通过内置固定 SHA-256 摘要校验后缓存到插件私有目录（卸载插件时一并删除）。仅监听 127.0.0.1 本地回环端口，只读读取本地 Agent 日志。`
+                : `Click below to download agent-trace-viewer v${ensoSetup.version || '0.2.5'}${ensoSetup.assetName ? ` (${ensoSetup.assetName})` : ''} from GitHub Releases, verify its pinned SHA-256 digest, and store it in the plugin data directory (removed on uninstall). It binds to 127.0.0.1 only and reads local agent logs read-only.`}
             </div>
             {ensoSetup.error && (
               <div

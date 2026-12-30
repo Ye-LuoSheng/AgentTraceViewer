@@ -21,7 +21,7 @@ import (
 	"agent-trace-viewer/internal/webui"
 )
 
-const appVersion = "0.2.4"
+const appVersion = "0.2.5"
 
 func main() {
 	// Never pollute stdout when running as an MCP stdio server.
@@ -149,6 +149,7 @@ func runMCP(args []string) error {
 	retentionDays := fs.Int("retention-days", 30, "Prune non-running, unpinned sessions older than N days (0 disables)")
 	maxSessions := fs.Int("max-sessions", 200, "Keep at most N non-running, unpinned root sessions (0 disables)")
 	noRedact := fs.Bool("no-redact", false, "Disable secret redaction before persisting command/output previews")
+	readOnly := fs.Bool("read-only", false, "Expose only the 4 read-only query tools (disable UI resources and mutating app_* tools)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -167,7 +168,11 @@ func runMCP(args []string) error {
 	defer engine.Close()
 
 	svc := api.NewService(engine, dbPath)
-	return mcpserver.RunStdio(svc, func() string { return webui.LoadHTML(*htmlPath) })
+	return mcpserver.RunStdioWithOptions(
+		svc,
+		func() string { return webui.LoadHTML(*htmlPath) },
+		mcpserver.Options{ReadOnly: *readOnly},
+	)
 }
 
 func launchBrowser(targetURL string) {
