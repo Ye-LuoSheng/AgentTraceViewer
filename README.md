@@ -10,7 +10,7 @@
 
 <br />
 
-在本机读取 Antigravity、DeepSeek DSH 和 Codex 的会话日志，把 Agent 每一轮调用了哪些工具、花了多久、用了多少 Token 画成图。
+在本机读取 Antigravity、DeepSeek DSH、Codex 和 Claude Code 的会话日志，把 Agent 每一轮调用了哪些工具、花了多久、用了多少 Token 画成图。
 
 <p>
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest">
@@ -85,11 +85,11 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
 | DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
-| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`enso-plugin/`） |
-| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`paseo-plugin/`） |
-| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`orca-plugin/`） |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`enso-plugin/`，[已提交市场 PR #124](https://github.com/J3n5en/enso-plugins/pull/124)） |
+| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`getpaseo/plugins` 已收录](https://github.com/getpaseo/plugins)） |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[Orca 插件市场已审核通过](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
-| Claude Code | `~/.claude/projects` | 不支持，可用浏览器 / EnsoCode / Antigravity / DSH 打开 |
+| Claude Code | `~/.claude/projects` | 不支持，可用浏览器 / Antigravity / DSH / Paseo / Orca / EnsoCode 打开 |
 
 ## 安装
 
@@ -172,7 +172,7 @@ macOS / Linux：
 
   `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
 
-  启用后打开侧栏「Agent Trace」，点击「下载并启动」即可从 GitHub Releases 下载并校验当前平台二进制（缓存于插件私有目录，卸载时自动清理）。
+  启用后打开侧栏「Agent Trace」，点击「下载并启动」即可从 GitHub Releases 下载当前平台二进制（限 64 MiB，并使用源码硬编码的各平台 SHA-256 摘要校验，缓存于插件私有目录，卸载时自动清理）。插件主进程每次启动随机生成 32 字节 Bearer Token 代理通信，MCP 默认以 `--read-only` 模式仅暴露 4 个只读工具。市场收录 PR：[J3n5en/enso-plugins#124](https://github.com/J3n5en/enso-plugins/pull/124)。
 
 </details>
 
@@ -181,7 +181,7 @@ macOS / Linux：
 
   <br />
 
-  在 Paseo 中安装：
+  已收录于官方注册表 [`getpaseo/plugins`](https://github.com/getpaseo/plugins)，也可直接从仓库安装：
 
   ```bash
   paseo plugin add git:Ye-LuoSheng/AgentTraceViewer:paseo-plugin
@@ -196,7 +196,7 @@ macOS / Linux：
 
   <br />
 
-  独立插件仓库：[`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)（已打 `orca-plugin` topic 与 Release tag），可在 Orca 插件市场搜索安装，或添加该仓库源安装。
+  独立插件仓库：[`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)（已通过 Orca 社区插件目录审核，内置各平台固定 SHA-256 摘要校验与每会话随机 Bearer Token 鉴权），可在 Orca 插件市场搜索安装，或添加该仓库源安装。
 
 </details>
 
@@ -210,7 +210,7 @@ macOS / Linux：
   ```toml
   [mcp_servers.agent_trace_viewer]
   command = "/path/to/agent-trace-viewer"
-  args = ["mcp", "--host-source", "CODEX"]
+  args = ["mcp", "--host-source", "CODEX"] # 如需仅暴露 4 个只读工具，可追加 "--read-only"
   ```
 
 </details>
@@ -243,7 +243,9 @@ macOS / Linux：
 | `--html` | 内嵌单文件 | 热加载外部 `index.html`（也可用 `AGENT_TRACE_VIEWER_HTML`） |
 | `--open` | `false` | 启动后自动打开浏览器 |
 
-`mcp` 子命令支持 `--data-dir`、`--host-source`、`--retention-days`、`--max-sessions`、`--no-redact`、`--html`。
+`mcp` 子命令支持 `--data-dir`、`--host-source`、`--read-only`（仅暴露 4 个只读查询工具，禁用 UI 资源与 `app_*` 写/删工具）、`--retention-days`、`--max-sessions`、`--no-redact`、`--html`。
+
+`serve` 子命令支持通过环境变量 `AGENT_TRACE_VIEWER_AUTH_TOKEN` 启用 Bearer Token 鉴权（建议由插件宿主随机生成并传入，避免经命令行参数暴露）。
 
 默认数据目录：
 - Windows：`%APPDATA%\AgentTraceViewer\agent-graph.db`
@@ -290,9 +292,9 @@ AgentTraceViewer/
 └── .github/workflows/        # Release 自动构建
 ```
 
-## 隐私
+## 隐私与安全
 
-只读取本地 Agent 日志，不修改或删除原文件。索引数据存在本机 SQLite（`agent-graph.db`），默认自动清理超期会话并定期执行 `VACUUM`。入库前默认对常见 API Key、Token、私钥和密码字段脱敏（可用 `--no-redact` 关闭），前端对历史未脱敏记录默认遮罩并支持点击显隐。不上传任何数据，HTTP 服务默认只监听 `127.0.0.1`。
+只读取本地 Agent 日志，不修改或删除原文件。索引数据存在本机 SQLite（`agent-graph.db`），默认自动清理超期会话并定期执行 `VACUUM`。入库前默认对会话标题以及常见 API Key、Token、私钥和密码字段脱敏（可用 `--no-redact` 关闭），前端对历史未脱敏记录默认遮罩并支持点击显隐。不上传任何数据。HTTP 服务默认只监听 `127.0.0.1`，在回环地址下强制校验 `Host` 头，对 `POST`/`PUT`/`PATCH`/`DELETE` 校验 `Origin`、`Sec-Fetch-Site` 与 `application/json` `Content-Type`（防 DNS rebinding 与 CSRF），并支持通过 `AGENT_TRACE_VIEWER_AUTH_TOKEN` 开启恒定时间 Bearer Token 鉴权。
 
 ## 常见问题
 
@@ -330,7 +332,8 @@ AgentTraceViewer/
 
 ## 计划
 
-- [ ] 支持更多本地 Agent 日志（如 Claude Code、Cursor）
+- [x] 支持 Claude Code 本地会话日志采集（`~/.claude/projects`）
+- [ ] 支持更多本地 Agent 日志（如 Cursor、Windsurf）
 - [ ] 会话对比视图
 - [ ] 时间线关键字筛选
 

@@ -10,7 +10,7 @@
 
 <br />
 
-Reads local session logs from Antigravity, DeepSeek DSH, and Codex, and plots every tool call, duration, and token count per turn.
+Reads local session logs from Antigravity, DeepSeek DSH, Codex, and Claude Code, and plots every tool call, duration, and token count per turn.
 
 <p>
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/latest">
@@ -85,11 +85,11 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | Yes (MCP App) |
 | DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
-| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`enso-plugin/`) |
-| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`paseo-plugin/`) |
-| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`orca-plugin/`) |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`enso-plugin/`, [PR #124 submitted](https://github.com/J3n5en/enso-plugins/pull/124)) |
+| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `getpaseo/plugins`](https://github.com/getpaseo/plugins)) |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([approved for Orca community directory](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)) |
 | Codex | `~/.codex` | No, open in browser |
-| Claude Code | `~/.claude/projects` | No, view in browser / EnsoCode / Antigravity / DSH |
+| Claude Code | `~/.claude/projects` | No, view in browser / Antigravity / DSH / Paseo / Orca / EnsoCode |
 
 ## Install
 
@@ -172,7 +172,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
 
-  After enabling, open **Agent Trace** in the sidebar and click **Download & Start** to fetch and SHA-256 verify the matching backend binary into the plugin's private data directory.
+  After enabling, open **Agent Trace** in the sidebar and click **Download & Start** to fetch the matching backend binary (64 MiB cap, verified against hardcoded per-platform SHA-256 digests) into the plugin's private data directory. The host worker proxies all calls using a random 32-byte per-launch Bearer token, and MCP runs with `--read-only` exposing only the 4 read-only tools. Registry PR: [J3n5en/enso-plugins#124](https://github.com/J3n5en/enso-plugins/pull/124).
 
 </details>
 
@@ -181,7 +181,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   <br />
 
-  Install inside Paseo:
+  Listed in the official [`getpaseo/plugins`](https://github.com/getpaseo/plugins) registry, or install directly from GitHub:
 
   ```bash
   paseo plugin add git:Ye-LuoSheng/AgentTraceViewer:paseo-plugin
@@ -196,7 +196,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   <br />
 
-  Standalone plugin repository: [`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer) (tagged with `orca-plugin` topic and release tags).
+  Standalone plugin repository: [`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer) (approved for the Orca community plugin directory with pinned per-platform SHA-256 verification and per-session Bearer token authentication).
 
 </details>
 
@@ -210,7 +210,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
   ```toml
   [mcp_servers.agent_trace_viewer]
   command = "/path/to/agent-trace-viewer"
-  args = ["mcp", "--host-source", "CODEX"]
+  args = ["mcp", "--host-source", "CODEX"] # append "--read-only" to expose only the 4 read-only tools
   ```
 
 </details>
@@ -243,7 +243,9 @@ Command: `agent-trace-viewer [serve|mcp|version] [flags]`
 | `--html` | embedded | Hot-load an external `index.html` (or set `AGENT_TRACE_VIEWER_HTML`) |
 | `--open` | `false` | Open browser on startup |
 
-The `mcp` subcommand accepts `--data-dir`, `--host-source`, `--retention-days`, `--max-sessions`, `--no-redact`, and `--html`.
+The `mcp` subcommand accepts `--data-dir`, `--host-source`, `--read-only` (exposes only the 4 read-only query tools, disabling UI resources and mutating `app_*` tools), `--retention-days`, `--max-sessions`, `--no-redact`, and `--html`.
+
+The `serve` subcommand supports optional Bearer token authentication via the `AGENT_TRACE_VIEWER_AUTH_TOKEN` environment variable (recommended when spawned by plugin hosts instead of CLI flags).
 
 Default database path:
 - Windows: `%APPDATA%\AgentTraceViewer\agent-graph.db`
@@ -290,9 +292,9 @@ AgentTraceViewer/
 └── .github/workflows/        # Release workflow
 ```
 
-## Privacy
+## Privacy & Security
 
-Source logs are opened read-only and never modified. Indexed traces live in a local SQLite file (`agent-graph.db`) with automatic retention pruning and periodic `VACUUM`. Common API keys, tokens, private keys, and passwords are redacted before persistence (override with `--no-redact`), and unredacted legacy snippets are masked client-side until revealed. Nothing is uploaded, and the HTTP server binds to `127.0.0.1` by default.
+Source logs are opened read-only and never modified. Indexed traces live in a local SQLite file (`agent-graph.db`) with automatic retention pruning and periodic `VACUUM`. Session titles as well as common API keys, tokens, private keys, and passwords are redacted before persistence (override with `--no-redact`), and unredacted legacy snippets are masked client-side until revealed. Nothing is uploaded. The HTTP server binds to `127.0.0.1` by default, enforces strict loopback `Host` validation, checks `Origin`, `Sec-Fetch-Site`, and `application/json` `Content-Type` on mutating requests (`POST`/`PUT`/`PATCH`/`DELETE`) to prevent DNS rebinding and CSRF, and supports constant-time Bearer token auth via `AGENT_TRACE_VIEWER_AUTH_TOKEN`.
 
 ## FAQ
 
@@ -330,7 +332,8 @@ Source logs are opened read-only and never modified. Indexed traces live in a lo
 
 ## Plans
 
-- [ ] More local Agent collectors (e.g. Claude Code, Cursor)
+- [x] Claude Code local session log collector (`~/.claude/projects`)
+- [ ] More local Agent collectors (e.g. Cursor, Windsurf)
 - [ ] Side-by-side session comparison view
 - [ ] Keyword filter in Timeline view
 
