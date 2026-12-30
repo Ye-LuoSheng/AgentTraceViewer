@@ -11,6 +11,7 @@ const (
 	SourceAntigravity Source = "ANTIGRAVITY"
 	SourceDeepSeekDSH Source = "DEEPSEEK_DSH"
 	SourceCodex       Source = "CODEX"
+	SourceClaudeCode  Source = "CLAUDE_CODE"
 )
 
 // SessionStatus is the lifecycle state of a session or step.

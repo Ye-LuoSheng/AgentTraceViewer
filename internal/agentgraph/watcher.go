@@ -19,7 +19,7 @@ type EngineOptions struct {
 }
 
 // Engine runs background incremental synchronization from local Antigravity,
-// DeepSeek DSH, and Codex stores into agent-graph.db and wakes subscribers on change.
+// DeepSeek DSH, Codex, and Claude Code stores into agent-graph.db and wakes subscribers on change.
 type Engine struct {
 	store         *Store
 	dbPath        string
@@ -29,6 +29,7 @@ type Engine struct {
 	ag            *antigravitySyncer
 	dsh           *dshSyncer
 	codex         *codexSyncer
+	claude        *claudeCodeSyncer
 
 	revision atomic.Uint64
 	syncing  atomic.Bool
@@ -89,6 +90,7 @@ func NewEngineWithOptions(dataDir string, opts EngineOptions) *Engine {
 		ag:            newAntigravitySyncer(),
 		dsh:           newDSHSyncer(),
 		codex:         newCodexSyncer(),
+		claude:        newClaudeCodeSyncer(),
 		subscribers:   make(map[int]func()),
 		trigger:       make(chan struct{}, 1),
 		done:          make(chan struct{}),
@@ -275,7 +277,7 @@ func (e *Engine) runSyncPass(forceNotify bool) {
 		minModTime = time.Now().Add(-time.Duration(e.retentionDays) * 24 * time.Hour)
 	}
 	e.syncing.Store(true)
-	var changedAG, changedDSH, changedCodex bool
+	var changedAG, changedDSH, changedCodex, changedClaude bool
 	if e.shouldSyncSource(SourceAntigravity) {
 		changedAG, _ = e.ag.syncWithCutoff(e.store, allowedIDs, minModTime)
 	}
@@ -285,9 +287,12 @@ func (e *Engine) runSyncPass(forceNotify bool) {
 	if e.shouldSyncSource(SourceCodex) {
 		changedCodex, _ = e.codex.syncWithCutoff(e.store, allowedIDs, minModTime)
 	}
+	if e.shouldSyncSource(SourceClaudeCode) {
+		changedClaude, _ = e.claude.syncWithCutoff(e.store, allowedIDs, minModTime)
+	}
 	e.syncing.Store(false)
 
-	if changedAG || changedDSH || changedCodex || forceNotify {
+	if changedAG || changedDSH || changedCodex || changedClaude || forceNotify {
 		e.notify()
 	}
 }
@@ -324,6 +329,9 @@ func (e *Engine) DiscoverConversations() ([]SyncCandidate, bool) {
 	if e.shouldSyncSource(SourceCodex) {
 		all = append(all, e.codex.discover()...)
 	}
+	if e.shouldSyncSource(SourceClaudeCode) {
+		all = append(all, e.claude.discover()...)
+	}
 
 	for i := range all {
 		all[i].Synced = existing[all[i].ID]
@@ -354,6 +362,7 @@ func (e *Engine) ApplySelectiveSync(selectedIDs, unselectedIDs []string, manualO
 		e.ag.clearStampsFor(selSet)
 		e.dsh.clearStampsFor(selSet)
 		e.codex.clearStampsFor(selSet)
+		e.claude.clearStampsFor(selSet)
 
 		e.syncing.Store(true)
 		if e.shouldSyncSource(SourceAntigravity) {
@@ -364,6 +373,9 @@ func (e *Engine) ApplySelectiveSync(selectedIDs, unselectedIDs []string, manualO
 		}
 		if e.shouldSyncSource(SourceCodex) {
 			_, _ = e.codex.sync(e.store, selSet)
+		}
+		if e.shouldSyncSource(SourceClaudeCode) {
+			_, _ = e.claude.sync(e.store, selSet)
 		}
 		e.syncing.Store(false)
 	}

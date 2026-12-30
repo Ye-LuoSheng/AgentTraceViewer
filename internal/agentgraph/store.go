@@ -1614,6 +1614,8 @@ func sourceDisplayLabel(src Source) string {
 		return "DeepSeek DSH"
 	case SourceCodex:
 		return "Codex"
+	case SourceClaudeCode:
+		return "Claude Code"
 	default:
 		return string(src)
 	}

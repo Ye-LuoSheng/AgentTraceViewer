@@ -36,8 +36,23 @@ export interface TransportCallbacks {
   onLocaleChange?: (locale: string) => void;
 }
 
+export interface EnsoSetupState {
+  ready: boolean;
+  installed: boolean;
+  url: string | null;
+  version: string;
+  assetName: string | null;
+  error: string | null;
+}
+
+interface EnsoHostAPI {
+  theme?: 'light' | 'dark';
+  onTheme?: (listener: (theme: 'light' | 'dark') => void) => () => void;
+  call: (method: string, args?: Record<string, unknown>) => Promise<unknown>;
+}
+
 export interface TraceTransport {
-  mode: 'mcp-app' | 'http';
+  mode: 'mcp-app' | 'http' | 'enso';
   listSessions(params: {
     source?: string;
     query?: string;
@@ -53,6 +68,9 @@ export interface TraceTransport {
   ): Promise<void>;
   deleteSession(sessionId: string): Promise<void>;
   setSyncAllAgents(enabled: boolean): Promise<StatusResponse>;
+  getHostSetupState?: () => Promise<EnsoSetupState>;
+  installHostBinary?: () => Promise<EnsoSetupState>;
+  openExternal?: () => Promise<void>;
   openFileInHost?: (absPath: string) => Promise<boolean>;
   subscribeRevision?: (cb: (revision: number, syncing: boolean) => void) => () => void;
 }
@@ -224,7 +242,99 @@ function createHttpTransport(): TraceTransport {
   };
 }
 
+function createEnsoTransport(
+  enso: EnsoHostAPI,
+  callbacks: TransportCallbacks,
+): TraceTransport {
+  if (enso.theme === 'light' || enso.theme === 'dark') {
+    callbacks.onThemeChange?.(enso.theme);
+  }
+  if (typeof enso.onTheme === 'function') {
+    enso.onTheme((theme) => {
+      if (theme === 'light' || theme === 'dark') {
+        callbacks.onThemeChange?.(theme);
+      }
+    });
+  }
+
+  const callApi = async <T>(path: string, method = 'GET', body?: unknown): Promise<T> => {
+    const res = await enso.call('api', { path, method, body });
+    return res as T;
+  };
+
+  return {
+    mode: 'enso',
+    getHostSetupState: () => enso.call('status') as Promise<EnsoSetupState>,
+    installHostBinary: () => enso.call('install') as Promise<EnsoSetupState>,
+    openExternal: async () => {
+      await enso.call('openExternal');
+    },
+    listSessions(params) {
+      const qs = new URLSearchParams();
+      if (params.source) qs.set('source', params.source);
+      if (params.query) qs.set('query', params.query);
+      if (params.limit) qs.set('limit', String(params.limit));
+      return callApi<ListSessionsResponse>(`/api/sessions?${qs.toString()}`, 'GET');
+    },
+    getGraph(params) {
+      return callApi<GetGraphResponse>('/api/graph', 'POST', params);
+    },
+    refreshSync() {
+      return callApi<StatusResponse>('/api/sync/refresh', 'POST');
+    },
+    discoverConversations() {
+      return callApi<DiscoverResponse>('/api/sync/candidates', 'GET');
+    },
+    async applySelectiveSync(selectedIds, unselectedIds, manualOnly) {
+      await callApi('/api/sync/apply', 'POST', { selectedIds, unselectedIds, manualOnly });
+    },
+    async deleteSession(sessionId) {
+      await callApi('/api/sessions/delete', 'POST', { sessionId });
+    },
+    setSyncAllAgents(enabled) {
+      return callApi<StatusResponse>('/api/settings/sync-all', 'POST', { syncAllAgents: enabled });
+    },
+    subscribeRevision(cb) {
+      let stopped = false;
+      let timerId: number | null = null;
+      const schedule = (delayMs: number) => {
+        if (stopped) return;
+        timerId = window.setTimeout(tick, delayMs);
+      };
+      const tick = async () => {
+        if (stopped) return;
+        if (document.visibilityState !== 'visible') {
+          schedule(3000);
+          return;
+        }
+        let nextDelay = 2500;
+        try {
+          const res = await callApi<StatusResponse>('/api/status', 'GET');
+          if (!stopped && res && typeof res.revision === 'number') {
+            if ((res.runningCount ?? 0) > 0) nextDelay = 1200;
+            cb(res.revision, Boolean(res.syncing));
+          }
+        } catch {
+          // Ignore transient poll errors while server restarts
+        } finally {
+          schedule(nextDelay);
+        }
+      };
+      schedule(1400);
+      return () => {
+        stopped = true;
+        if (timerId !== null) window.clearTimeout(timerId);
+      };
+    },
+  };
+}
+
 export async function initTransport(callbacks: TransportCallbacks): Promise<TraceTransport> {
+  const maybeEnso = (window as unknown as { enso?: EnsoHostAPI }).enso;
+  if (maybeEnso && typeof maybeEnso.call === 'function') {
+    return createEnsoTransport(maybeEnso, callbacks);
+  }
+
   const params = new URLSearchParams(window.location.search);
   if (params.get('embed') === 'dsh') {
     return createHttpTransport();

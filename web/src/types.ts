@@ -2,7 +2,8 @@ export type Source =
   | ''
   | 'ANTIGRAVITY'
   | 'DEEPSEEK_DSH'
-  | 'CODEX';
+  | 'CODEX'
+  | 'CLAUDE_CODE';
 
 export type NodeKind = 'SESSION' | 'TURN' | 'TOOL' | 'STEP_MORE' | 'SERVER_OP';
 export type EdgeKind = 'SPINE' | 'TURN' | 'STEP' | 'SPAWN' | 'SERVER_OP';
@@ -214,6 +215,8 @@ export function sourceAccent(src: Source): string {
       return '#4f6ef7';
     case 'CODEX':
       return '#10b981';
+    case 'CLAUDE_CODE':
+      return '#d97706';
     default:
       return '#64748b';
   }
@@ -253,6 +256,8 @@ export function sourceLabel(src: Source): string {
       return 'DeepSeek DSH';
     case 'CODEX':
       return 'Codex';
+    case 'CLAUDE_CODE':
+      return 'Claude Code';
     default:
       return 'All';
   }

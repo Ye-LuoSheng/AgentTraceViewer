@@ -25,6 +25,7 @@ const SYNC_SOURCES: Source[] = [
   'ANTIGRAVITY',
   'DEEPSEEK_DSH',
   'CODEX',
+  'CLAUDE_CODE',
 ];
 
 export const SyncModal: React.FC<SyncModalProps> = ({

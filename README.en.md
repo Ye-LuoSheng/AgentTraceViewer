@@ -85,7 +85,9 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | Yes (MCP App) |
 | DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`enso-plugin/`) |
 | Codex | `~/.codex` | No, open in browser |
+| Claude Code | `~/.claude/projects` | No, view in browser / EnsoCode / Antigravity / DSH |
 
 ## Install
 
@@ -160,6 +162,19 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 </details>
 
 <details>
+  <summary>EnsoCode plugin</summary>
+
+  <br />
+
+  Install **Agent Trace Viewer** from **Settings → Plugins → Market** inside EnsoCode, or install from the repository subdirectory:
+
+  `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
+
+  After enabling, open **Agent Trace** in the sidebar and click **Download & Start** to fetch and SHA-256 verify the matching backend binary into the plugin's private data directory.
+
+</details>
+
+<details>
   <summary>Codex (MCP stdio)</summary>
 
   <br />
@@ -195,7 +210,7 @@ Command: `agent-trace-viewer [serve|mcp|version] [flags]`
 | :--- | :--- | :--- |
 | `--addr` | `127.0.0.1:18765` | HTTP listen address (`127.0.0.1:0` picks a free port) |
 | `--data-dir` | OS config dir | Directory for `agent-graph.db` |
-| `--host-source` | empty (all) | Limit default sync to `ANTIGRAVITY`, `DEEPSEEK_DSH`, or `CODEX` |
+| `--host-source` | empty (all) | Limit default sync to `ANTIGRAVITY`, `DEEPSEEK_DSH`, `CODEX`, or `CLAUDE_CODE` |
 | `--retention-days` | `30` | Prune non-running, unpinned sessions older than N days (`0` disables) |
 | `--max-sessions` | `200` | Keep at most N non-running, unpinned root sessions (`0` disables) |
 | `--no-redact` | `false` | Disable secret redaction before persisting command/output previews |
@@ -241,6 +256,7 @@ AgentTraceViewer/
 ├── web/                      # React 19 + TypeScript + Vite frontend
 ├── plugin/                   # Antigravity plugin bundle
 ├── dsh-plugin/               # DeepSeek DSH plugin bundle
+├── enso-plugin/              # EnsoCode plugin bundle
 ├── scripts/                  # Build and install scripts
 ├── docs/assets/              # README SVG images
 └── .github/workflows/        # Release workflow

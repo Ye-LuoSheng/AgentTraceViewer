@@ -17,7 +17,7 @@ const (
 	appResourceURI = "ui://agent-trace-viewer/app.html"
 	appMimeType    = "text/html;profile=mcp-app"
 	serverName     = "agent-trace-viewer"
-	serverVersion  = "0.2.1"
+	serverVersion  = "0.2.2"
 )
 
 type rpcRequest struct {
@@ -188,12 +188,12 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "open_trace_viewer",
 			"title":       "Agent Trace Viewer",
-			"description": "Open the interactive Agent Trace Viewer to inspect multi-level execution trees for local Antigravity, DeepSeek DSH, and Codex sessions.",
+			"description": "Open the interactive Agent Trace Viewer to inspect multi-level execution trees for local Antigravity, DeepSeek DSH, Codex, and Claude Code sessions.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
 					"sessionId": map[string]any{"type": "string", "description": "Optional session ID to open immediately."},
-					"source":    map[string]any{"type": "string", "description": "Optional source filter (ANTIGRAVITY, DEEPSEEK_DSH, CODEX)."},
+					"source":    map[string]any{"type": "string", "description": "Optional source filter (ANTIGRAVITY, DEEPSEEK_DSH, CODEX, CLAUDE_CODE)."},
 					"query":     map[string]any{"type": "string", "description": "Optional search query for session title, cwd, or ID."},
 				},
 			},
@@ -210,7 +210,7 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "list_agent_sessions",
 			"title":       "List Agent Sessions",
-			"description": "List locally collected AI agent sessions (Antigravity, DeepSeek DSH, Codex) with status, turn count, step count, and subagent count.",
+			"description": "List locally collected AI agent sessions (Antigravity, DeepSeek DSH, Codex, Claude Code) with status, turn count, step count, and subagent count.",
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{

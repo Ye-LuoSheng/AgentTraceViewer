@@ -4,8 +4,9 @@ $root = Split-Path -Parent $PSScriptRoot
 $webDir = Join-Path $root 'web'
 $binDir = Join-Path $root 'bin'
 $pluginBinDir = Join-Path $root 'plugin\bin'
+$ensoPluginDir = Join-Path $root 'enso-plugin'
 
-New-Item -ItemType Directory -Force -Path $binDir, $pluginBinDir | Out-Null
+New-Item -ItemType Directory -Force -Path $binDir, $pluginBinDir, $ensoPluginDir | Out-Null
 
 Write-Host '==> Building single-file web UI...' -ForegroundColor Cyan
 Push-Location $webDir
@@ -31,7 +32,9 @@ try {
     Pop-Location
 }
 
+Copy-Item -Force -Path (Join-Path $root 'internal\webui\dist\index.html') -Destination (Join-Path $ensoPluginDir 'view.html')
 Copy-Item -Force -Path (Join-Path $binDir 'agent-trace-viewer.exe') -Destination (Join-Path $pluginBinDir 'agent-trace-viewer.exe')
 Write-Host '==> Done! Built:' -ForegroundColor Green
 Write-Host "    $(Join-Path $binDir 'agent-trace-viewer.exe')"
 Write-Host "    $(Join-Path $pluginBinDir 'agent-trace-viewer.exe')"
+Write-Host "    $(Join-Path $ensoPluginDir 'view.html')"

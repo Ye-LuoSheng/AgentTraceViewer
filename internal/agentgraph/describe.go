@@ -453,7 +453,7 @@ func DescribeToolStep(toolName, targetPath, commandRaw, summary string, stepInde
 		}
 
 	// 2. File edits
-	case "edit_file", "edit", "replace", "replace_file_content", "multi_replace_file_content", "apply_patch":
+	case "edit_file", "edit", "multiedit", "notebookedit", "replace", "replace_file_content", "multi_replace_file_content", "apply_patch":
 		act := "修改文件内容"
 		if lower == "apply_patch" {
 			act = "应用代码补丁 (Patch)"
@@ -573,8 +573,8 @@ func DescribeToolStep(toolName, targetPath, commandRaw, summary string, stepInde
 			HoverTooltip:     firstNonEmpty(commandRaw, summary, rawName),
 		}
 
-	// 7. Subagent & Agent Team orchestration (Antigravity + DeepSeek DSH + Codex)
-	case "invoke_subagent", "define_subagent", "manage_subagents", "swarm", "spawn_teammate", "spawn_agent", "subagent", "wait_agent", "wait", "list_agents", "interrupt_agent":
+	// 7. Subagent & Agent Team orchestration (Antigravity + DeepSeek DSH + Codex + Claude Code)
+	case "invoke_subagent", "define_subagent", "manage_subagents", "swarm", "spawn_teammate", "spawn_agent", "subagent", "task", "agent", "wait_agent", "wait", "list_agents", "interrupt_agent":
 		act := "派发子代理任务"
 		badge := "委派"
 		switch lower {
@@ -622,7 +622,7 @@ func DescribeToolStep(toolName, targetPath, commandRaw, summary string, stepInde
 		}
 
 	// 8. Background task, Team Taskboard, Goal, Skill & user interaction tools
-	case "team_task_create", "team_task_update", "team_task_get", "team_task_list", "todo_write", "create_goal", "update_goal", "get_goal":
+	case "team_task_create", "team_task_update", "team_task_get", "team_task_list", "todo_write", "todowrite", "todoread", "create_goal", "update_goal", "get_goal":
 		act := "管理协作任务看板"
 		badge := "任务看板"
 		switch lower {
@@ -632,7 +632,7 @@ func DescribeToolStep(toolName, targetPath, commandRaw, summary string, stepInde
 			act = "更新团队任务进度"
 		case "team_task_get", "team_task_list":
 			act = "读取团队任务清单"
-		case "todo_write":
+		case "todo_write", "todowrite", "todoread":
 			act = "更新执行待办清单 (Todo)"
 			badge = "待办"
 		case "create_goal", "update_goal", "get_goal":
@@ -699,9 +699,9 @@ func DescribeToolStep(toolName, targetPath, commandRaw, summary string, stepInde
 			PlainExplanation: "向用户展示结构化多选问题以确认架构或执行决策。",
 			HoverTooltip:     firstNonEmpty(summary, rawName),
 		}
-	case "search_web", "web_search", "read_url_content", "web_fetch":
+	case "search_web", "web_search", "websearch", "read_url_content", "web_fetch", "webfetch":
 		act := "检索外部网页与文档"
-		if lower == "web_fetch" || lower == "read_url_content" {
+		if lower == "web_fetch" || lower == "webfetch" || lower == "read_url_content" {
 			act = "抓取读取网页文档内容"
 		}
 		return ToolDescription{

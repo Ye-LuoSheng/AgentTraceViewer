@@ -3,6 +3,7 @@ import {
   BarChart3,
   Clock,
   Download,
+  ExternalLink,
   FileCode2,
   FileText,
   GitBranch,
@@ -27,7 +28,7 @@ import { exportSessionHTML, exportSessionMarkdown } from './export';
 import { useGlideIndicator } from './hooks/useGlideIndicator';
 import { getMessages, statusLabel } from './i18n';
 import { appReducer, detectLang, initialAppState } from './state';
-import { initTransport, type TraceTransport } from './transport';
+import { initTransport, type EnsoSetupState, type TraceTransport } from './transport';
 import {
   compactPath,
   formatRelativeTime,
@@ -37,11 +38,13 @@ import {
   type ViewMode,
 } from './types';
 
-const SOURCES: Source[] = ['', 'ANTIGRAVITY', 'DEEPSEEK_DSH', 'CODEX'];
+const SOURCES: Source[] = ['', 'ANTIGRAVITY', 'DEEPSEEK_DSH', 'CODEX', 'CLAUDE_CODE'];
 
 export const App: React.FC = () => {
   const [state, dispatch] = useReducer(appReducer, initialAppState);
   const [transport, setTransport] = React.useState<TraceTransport | null>(null);
+  const [ensoSetup, setEnsoSetup] = React.useState<EnsoSetupState | null>(null);
+  const [ensoInstalling, setEnsoInstalling] = React.useState(false);
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
   const [exportOpen, setExportOpen] = React.useState(false);
   const lastLoadedSessionRef = useRef('');
@@ -105,7 +108,7 @@ export const App: React.FC = () => {
     if (!window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = (e: MediaQueryListEvent) => {
-      if (transport?.mode !== 'mcp-app') {
+      if (transport?.mode !== 'mcp-app' && transport?.mode !== 'enso') {
         dispatch({ type: 'SET_HOST_THEME', theme: e.matches ? 'light' : 'dark' });
       }
     };
@@ -180,7 +183,25 @@ export const App: React.FC = () => {
         dispatch({ type: 'SET_LANG', lang: queryLang });
       }
       setTransport(t);
-      // Hide duplicate left session sidebar inside MCP App / DSH embedded hosts; keep open in standalone browser
+      if (t.getHostSetupState) {
+        t.getHostSetupState()
+          .then((st) => {
+            if (active) setEnsoSetup(st);
+          })
+          .catch((err) => {
+            if (active) {
+              setEnsoSetup({
+                ready: false,
+                installed: false,
+                url: null,
+                version: '',
+                assetName: null,
+                error: err instanceof Error ? err.message : String(err),
+              });
+            }
+          });
+      }
+      // Hide duplicate left session sidebar inside MCP App / DSH / Enso embedded hosts; keep open in standalone browser
       dispatch({ type: 'SET_SIDEBAR_OPEN', open: t.mode === 'http' && embedMode !== 'dsh' });
     });
     return () => {
@@ -190,6 +211,7 @@ export const App: React.FC = () => {
 
   const loadSessions = useCallback(async () => {
     if (!transport) return;
+    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
     try {
       const res = await transport.listSessions({
         source: state.sourceFilter,
@@ -200,15 +222,40 @@ export const App: React.FC = () => {
     } catch (err) {
       dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
-  }, [transport, state.sourceFilter, debouncedQuery]);
+  }, [transport, ensoSetup?.ready, state.sourceFilter, debouncedQuery]);
+
+  const handleEnsoInstall = useCallback(async () => {
+    if (!transport?.installHostBinary || ensoInstalling) return;
+    setEnsoInstalling(true);
+    try {
+      const next = await transport.installHostBinary();
+      setEnsoSetup(next);
+      if (next.ready) {
+        dispatch({ type: 'SET_ERROR', message: '' });
+      }
+    } catch (err) {
+      setEnsoSetup((prev) => ({
+        ready: false,
+        installed: prev?.installed ?? false,
+        url: null,
+        version: prev?.version ?? '',
+        assetName: prev?.assetName ?? null,
+        error: err instanceof Error ? err.message : String(err),
+      }));
+    } finally {
+      setEnsoInstalling(false);
+    }
+  }, [transport, ensoInstalling]);
 
   useEffect(() => {
     if (!transport) return;
+    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
     loadSessions();
-  }, [transport, state.sourceFilter, debouncedQuery, loadSessions]);
+  }, [transport, ensoSetup?.ready, state.sourceFilter, debouncedQuery, loadSessions]);
 
   useEffect(() => {
     if (!transport?.subscribeRevision) return;
+    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
     return transport.subscribeRevision((nextRev, nextSyncing) => {
       if (nextRev > state.revision) {
         dispatch({ type: 'SET_REVISION', revision: nextRev, syncing: nextSyncing });
@@ -217,7 +264,7 @@ export const App: React.FC = () => {
         dispatch({ type: 'SET_SYNCING', syncing: nextSyncing });
       }
     });
-  }, [transport, state.revision, state.syncing, loadSessions]);
+  }, [transport, ensoSetup?.ready, state.revision, state.syncing, loadSessions]);
 
   const fetchGraph = useCallback(
     async (opts?: {
@@ -696,12 +743,100 @@ export const App: React.FC = () => {
                 <Sun size={14} />
               )}
             </button>
+            {transport?.openExternal && (transport.mode !== 'enso' || ensoSetup?.ready) && (
+              <button
+                className="icon-btn"
+                title={state.lang === 'zh' ? '在浏览器中打开' : 'Open in browser'}
+                onClick={() => void transport.openExternal?.()}
+              >
+                <ExternalLink size={14} />
+              </button>
+            )}
           </div>
         </header>
       )}
 
       {state.errorMsg && <div className="error-banner">{state.errorMsg}</div>}
 
+      {transport?.mode === 'enso' && ensoSetup && !ensoSetup.ready ? (
+        <main
+          className="workspace-main"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 24,
+          }}
+        >
+          <div
+            style={{
+              maxWidth: 440,
+              width: '100%',
+              background: 'var(--bg-card)',
+              border: '1px solid var(--border-subtle)',
+              borderRadius: 12,
+              padding: 22,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              boxShadow: '0 8px 28px rgba(0,0,0,0.08)',
+            }}
+          >
+            <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--text-primary)' }}>
+              {state.lang === 'zh' ? '安装本地采集服务' : 'Download local backend'}
+            </div>
+            <div style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
+              {state.lang === 'zh'
+                ? `点击下方按钮将从 GitHub Releases 下载 agent-trace-viewer v${ensoSetup.version || '0.2.2'}${ensoSetup.assetName ? `（${ensoSetup.assetName}）` : ''}，对照 SHA256SUMS.txt 校验后缓存到插件私有目录（卸载插件时一并删除）。仅监听 127.0.0.1 本地回环端口，只读读取本地 Agent 日志。`
+                : `Click below to download agent-trace-viewer v${ensoSetup.version || '0.2.2'}${ensoSetup.assetName ? ` (${ensoSetup.assetName})` : ''} from GitHub Releases, verify its SHA-256 against SHA256SUMS.txt, and store it in the plugin data directory (removed on uninstall). It binds to 127.0.0.1 only and reads local agent logs read-only.`}
+            </div>
+            {ensoSetup.error && (
+              <div
+                style={{
+                  fontSize: 12,
+                  color: '#ef4444',
+                  background: 'rgba(239,68,68,0.08)',
+                  border: '1px solid rgba(239,68,68,0.22)',
+                  borderRadius: 8,
+                  padding: '8px 10px',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {ensoSetup.error}
+              </div>
+            )}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 4 }}>
+              <button
+                type="button"
+                disabled={ensoInstalling}
+                onClick={() => void handleEnsoInstall()}
+                style={{
+                  padding: '8px 16px',
+                  borderRadius: 8,
+                  border: 'none',
+                  background: '#3b82f6',
+                  color: '#fff',
+                  fontSize: 13,
+                  fontWeight: 500,
+                  cursor: ensoInstalling ? 'wait' : 'pointer',
+                  opacity: ensoInstalling ? 0.72 : 1,
+                }}
+              >
+                {ensoInstalling
+                  ? state.lang === 'zh'
+                    ? '正在下载并校验…'
+                    : 'Downloading & verifying…'
+                  : state.lang === 'zh'
+                    ? '下载并启动'
+                    : 'Download & Start'}
+              </button>
+              <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                {state.lang === 'zh' ? '也可设置 AGENT_TRACE_VIEWER_BIN' : 'Or set AGENT_TRACE_VIEWER_BIN'}
+              </span>
+            </div>
+          </div>
+        </main>
+      ) : (
       <main className="workspace-main">
         {state.sidebarOpen && !state.fullscreen && (
           <aside className="session-sidebar">
@@ -867,6 +1002,7 @@ export const App: React.FC = () => {
           />
         )}
       </main>
+      )}
 
       {state.syncModalOpen && (
         <SyncModal

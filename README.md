@@ -85,7 +85,9 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
 | DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`enso-plugin/`） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
+| Claude Code | `~/.claude/projects` | 不支持，可用浏览器 / EnsoCode / Antigravity / DSH 打开 |
 
 ## 安装
 
@@ -160,6 +162,19 @@ macOS / Linux：
 </details>
 
 <details>
+  <summary>EnsoCode 插件</summary>
+
+  <br />
+
+  在 EnsoCode 中打开 **设置 → 插件 → 市场** 搜索 `Agent Trace Viewer`，或通过仓库子目录安装：
+
+  `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
+
+  启用后打开侧栏「Agent Trace」，点击「下载并启动」即可从 GitHub Releases 下载并校验当前平台二进制（缓存于插件私有目录，卸载时自动清理）。
+
+</details>
+
+<details>
   <summary>Codex（MCP stdio）</summary>
 
   <br />
@@ -195,7 +210,7 @@ macOS / Linux：
 | :--- | :--- | :--- |
 | `--addr` | `127.0.0.1:18765` | HTTP 监听地址（`127.0.0.1:0` 自动分配端口） |
 | `--data-dir` | 系统配置目录 | `agent-graph.db` 存放目录 |
-| `--host-source` | 空（全部） | 默认只同步指定客户端：`ANTIGRAVITY` / `DEEPSEEK_DSH` / `CODEX` |
+| `--host-source` | 空（全部） | 默认只同步指定客户端：`ANTIGRAVITY` / `DEEPSEEK_DSH` / `CODEX` / `CLAUDE_CODE` |
 | `--retention-days` | `30` | 自动清理超过 N 天的非运行/未固定会话（`0` 禁用） |
 | `--max-sessions` | `200` | 最多保留 N 个非运行/未固定根会话（`0` 禁用） |
 | `--no-redact` | `false` | 关闭入库前的敏感凭据自动脱敏 |
@@ -241,6 +256,7 @@ AgentTraceViewer/
 ├── web/                      # React 19 + TypeScript + Vite 前端
 ├── plugin/                   # Antigravity 插件包
 ├── dsh-plugin/               # DeepSeek DSH 插件包
+├── enso-plugin/              # EnsoCode 插件包
 ├── scripts/                  # 构建和安装脚本
 ├── docs/assets/              # README SVG 图
 └── .github/workflows/        # Release 自动构建
