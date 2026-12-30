@@ -1,0 +1,23 @@
+{
+  "id": "agent-trace-viewer",
+  "name": "Agent Trace Viewer",
+  "description": "Local AI agent trace viewer with graph, timeline, stats, chat flow, and modified files views for Claude Code, Codex, DeepSeek DSH, and Antigravity logs",
+  "icon": "assets/icon.png",
+  "media": [
+    "assets/screenshot-en-graph.png",
+    "assets/screenshot-en-views.png"
+  ],
+  "translations": {
+    "zh-CN": {
+      "name": "Agent 轨迹图谱",
+      "description": "本地 AI Agent 执行轨迹可视化面板，提供图谱、时间线、统计、对话流与文件改动五个视图，支持 Claude Code、Codex、DeepSeek DSH 与 Antigravity 日志",
+      "media": [
+        "assets/screenshot-zh-graph.png",
+        "assets/screenshot-zh-views.png"
+      ]
+    }
+  },
+  "requirements": {
+    "paseo": ">=0.11.0"
+  }
+}

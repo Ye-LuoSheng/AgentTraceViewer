@@ -86,6 +86,8 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
 | DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
 | EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`enso-plugin/`） |
+| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`paseo-plugin/`） |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`orca-plugin/`） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
 | Claude Code | `~/.claude/projects` | 不支持，可用浏览器 / EnsoCode / Antigravity / DSH 打开 |
 
@@ -175,6 +177,30 @@ macOS / Linux：
 </details>
 
 <details>
+  <summary>Paseo 插件</summary>
+
+  <br />
+
+  在 Paseo 中安装：
+
+  ```bash
+  paseo plugin add git:Ye-LuoSheng/AgentTraceViewer:paseo-plugin
+  ```
+
+  打开侧栏「Agent Trace」，首次使用需显式点击「Download & Start」确认后才会从 GitHub Releases 下载并校验当前平台二进制。Web/桌面端提供完整五视图画布，移动端提供会话摘要列表。
+
+</details>
+
+<details>
+  <summary>Orca 插件</summary>
+
+  <br />
+
+  独立插件仓库：[`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)（已打 `orca-plugin` topic 与 Release tag），可在 Orca 插件市场搜索安装，或添加该仓库源安装。
+
+</details>
+
+<details>
   <summary>Codex（MCP stdio）</summary>
 
   <br />
@@ -257,6 +283,8 @@ AgentTraceViewer/
 ├── plugin/                   # Antigravity 插件包
 ├── dsh-plugin/               # DeepSeek DSH 插件包
 ├── enso-plugin/              # EnsoCode 插件包
+├── paseo-plugin/             # Paseo 插件包
+├── orca-plugin/              # Orca 插件包（同步至 orca-agent-trace-viewer）
 ├── scripts/                  # 构建和安装脚本
 ├── docs/assets/              # README SVG 图
 └── .github/workflows/        # Release 自动构建

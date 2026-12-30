@@ -86,6 +86,8 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | Antigravity | `~/.gemini/antigravity` | Yes (MCP App) |
 | DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
 | EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`enso-plugin/`) |
+| Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`paseo-plugin/`) |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`orca-plugin/`) |
 | Codex | `~/.codex` | No, open in browser |
 | Claude Code | `~/.claude/projects` | No, view in browser / EnsoCode / Antigravity / DSH |
 
@@ -175,6 +177,30 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 </details>
 
 <details>
+  <summary>Paseo plugin</summary>
+
+  <br />
+
+  Install inside Paseo:
+
+  ```bash
+  paseo plugin add git:Ye-LuoSheng/AgentTraceViewer:paseo-plugin
+  ```
+
+  Open **Agent Trace** in the sidebar and confirm **Download & Start** on first run to fetch and SHA-256 verify the matching backend binary from GitHub Releases. Web and desktop clients render the full five-view UI; mobile clients show a session summary list.
+
+</details>
+
+<details>
+  <summary>Orca plugin</summary>
+
+  <br />
+
+  Standalone plugin repository: [`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer) (tagged with `orca-plugin` topic and release tags).
+
+</details>
+
+<details>
   <summary>Codex (MCP stdio)</summary>
 
   <br />
@@ -257,6 +283,8 @@ AgentTraceViewer/
 ├── plugin/                   # Antigravity plugin bundle
 ├── dsh-plugin/               # DeepSeek DSH plugin bundle
 ├── enso-plugin/              # EnsoCode plugin bundle
+├── paseo-plugin/             # Paseo plugin bundle
+├── orca-plugin/              # Orca plugin bundle (mirrored to orca-agent-trace-viewer)
 ├── scripts/                  # Build and install scripts
 ├── docs/assets/              # README SVG images
 └── .github/workflows/        # Release workflow

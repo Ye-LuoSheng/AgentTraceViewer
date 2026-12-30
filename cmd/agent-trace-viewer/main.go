@@ -21,7 +21,7 @@ import (
 	"agent-trace-viewer/internal/webui"
 )
 
-const appVersion = "0.2.2"
+const appVersion = "0.2.3"
 
 func main() {
 	// Never pollute stdout when running as an MCP stdio server.

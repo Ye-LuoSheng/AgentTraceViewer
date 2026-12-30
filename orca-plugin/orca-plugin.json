@@ -1,0 +1,52 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stablyai/orca/main/docs/schemas/plugins/orca-plugin.v2.schema.json",
+  "manifestVersion": 2,
+  "execution": "trusted-worker",
+  "id": "agent-trace-viewer",
+  "name": "Agent Trace Viewer",
+  "version": "0.2.3",
+  "description": "Visualize local AI agent execution traces (Claude Code, Codex, DeepSeek DSH, Antigravity) in a sidebar panel with graph, timeline, stats, chat flow, and modified files views.",
+  "author": {
+    "name": "Ye-LuoSheng",
+    "url": "https://github.com/Ye-LuoSheng"
+  },
+  "repository": "https://github.com/Ye-LuoSheng/orca-agent-trace-viewer",
+  "license": "MIT",
+  "homepage": "https://github.com/Ye-LuoSheng/AgentTraceViewer",
+  "icon": "assets/icon-180.png",
+  "engines": {
+    "orca": ">=1.4.246"
+  },
+  "pluginApi": 1,
+  "main": "worker/main.mjs",
+  "contributes": {
+    "panels": [
+      {
+        "id": "trace",
+        "title": "Agent Trace",
+        "icon": "activity",
+        "entry": "panel.html",
+        "ui": "html"
+      }
+    ]
+  },
+  "capabilities": [],
+  "cover": {
+    "path": "assets/cover-light.png",
+    "alt": "Agent Trace Viewer execution graph and views in light theme"
+  },
+  "screenshots": [
+    {
+      "path": "assets/screenshot-light.png",
+      "alt": "Agent Trace Viewer execution graph and views in light theme",
+      "caption": "Live execution graph and four analytical views (light)",
+      "theme": "light"
+    },
+    {
+      "path": "assets/screenshot-dark.png",
+      "alt": "Agent Trace Viewer execution graph and views in dark theme",
+      "caption": "Live execution graph and four analytical views (dark)",
+      "theme": "dark"
+    }
+  ]
+}

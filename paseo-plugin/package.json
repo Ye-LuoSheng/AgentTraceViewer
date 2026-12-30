@@ -1,0 +1,46 @@
+{
+  "name": "@ye-luosheng/paseo-agent-trace-viewer",
+  "version": "0.2.3",
+  "type": "module",
+  "description": "Local AI agent trace viewer with graph, timeline, stats, chat flow, and modified files views for Claude Code, Codex, DeepSeek DSH, and Antigravity logs",
+  "license": "MIT",
+  "homepage": "https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/paseo-plugin",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ye-LuoSheng/AgentTraceViewer.git",
+    "directory": "paseo-plugin"
+  },
+  "keywords": [
+    "paseo",
+    "paseo-plugin",
+    "agent-trace",
+    "claude-code",
+    "codex",
+    "visualization"
+  ],
+  "files": [
+    "paseo-plugin.json",
+    "index.client.tsx",
+    "index.server.ts",
+    "client",
+    "server",
+    "shared",
+    "assets",
+    "OVERVIEW.md",
+    "OVERVIEW.*.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@getpaseo/plugin": "0.13.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "~19.2.0",
+    "react": "19.1.0",
+    "react-native": "0.81.5",
+    "typescript": "^5.7.2",
+    "zod": "^4.0.0"
+  }
+}

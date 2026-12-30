@@ -108,7 +108,7 @@ export const App: React.FC = () => {
     if (!window.matchMedia) return;
     const mq = window.matchMedia('(prefers-color-scheme: light)');
     const onChange = (e: MediaQueryListEvent) => {
-      if (transport?.mode !== 'mcp-app' && transport?.mode !== 'enso') {
+      if (transport?.mode !== 'mcp-app' && transport?.mode !== 'enso' && transport?.mode !== 'orca') {
         dispatch({ type: 'SET_HOST_THEME', theme: e.matches ? 'light' : 'dark' });
       }
     };
@@ -201,17 +201,22 @@ export const App: React.FC = () => {
             }
           });
       }
-      // Hide duplicate left session sidebar inside MCP App / DSH / Enso embedded hosts; keep open in standalone browser
-      dispatch({ type: 'SET_SIDEBAR_OPEN', open: t.mode === 'http' && embedMode !== 'dsh' });
+      // Hide duplicate left session sidebar inside embedded hosts; keep open in standalone browser
+      dispatch({
+        type: 'SET_SIDEBAR_OPEN',
+        open: t.mode === 'http' && embedMode !== 'dsh' && embedMode !== 'paseo',
+      });
     });
     return () => {
       active = false;
     };
   }, []);
 
+  const isRpcHost = transport?.mode === 'enso' || transport?.mode === 'orca';
+
   const loadSessions = useCallback(async () => {
     if (!transport) return;
-    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
+    if (isRpcHost && !ensoSetup?.ready) return;
     try {
       const res = await transport.listSessions({
         source: state.sourceFilter,
@@ -222,7 +227,7 @@ export const App: React.FC = () => {
     } catch (err) {
       dispatch({ type: 'SET_ERROR', message: err instanceof Error ? err.message : String(err) });
     }
-  }, [transport, ensoSetup?.ready, state.sourceFilter, debouncedQuery]);
+  }, [transport, isRpcHost, ensoSetup?.ready, state.sourceFilter, debouncedQuery]);
 
   const handleEnsoInstall = useCallback(async () => {
     if (!transport?.installHostBinary || ensoInstalling) return;
@@ -249,13 +254,13 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     if (!transport) return;
-    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
+    if (isRpcHost && !ensoSetup?.ready) return;
     loadSessions();
-  }, [transport, ensoSetup?.ready, state.sourceFilter, debouncedQuery, loadSessions]);
+  }, [transport, isRpcHost, ensoSetup?.ready, state.sourceFilter, debouncedQuery, loadSessions]);
 
   useEffect(() => {
     if (!transport?.subscribeRevision) return;
-    if (transport.mode === 'enso' && !ensoSetup?.ready) return;
+    if (isRpcHost && !ensoSetup?.ready) return;
     return transport.subscribeRevision((nextRev, nextSyncing) => {
       if (nextRev > state.revision) {
         dispatch({ type: 'SET_REVISION', revision: nextRev, syncing: nextSyncing });
@@ -264,7 +269,7 @@ export const App: React.FC = () => {
         dispatch({ type: 'SET_SYNCING', syncing: nextSyncing });
       }
     });
-  }, [transport, ensoSetup?.ready, state.revision, state.syncing, loadSessions]);
+  }, [transport, isRpcHost, ensoSetup?.ready, state.revision, state.syncing, loadSessions]);
 
   const fetchGraph = useCallback(
     async (opts?: {
@@ -743,7 +748,7 @@ export const App: React.FC = () => {
                 <Sun size={14} />
               )}
             </button>
-            {transport?.openExternal && (transport.mode !== 'enso' || ensoSetup?.ready) && (
+            {transport?.openExternal && (!isRpcHost || ensoSetup?.ready) && (
               <button
                 className="icon-btn"
                 title={state.lang === 'zh' ? '在浏览器中打开' : 'Open in browser'}
@@ -758,7 +763,7 @@ export const App: React.FC = () => {
 
       {state.errorMsg && <div className="error-banner">{state.errorMsg}</div>}
 
-      {transport?.mode === 'enso' && ensoSetup && !ensoSetup.ready ? (
+      {isRpcHost && ensoSetup && !ensoSetup.ready ? (
         <main
           className="workspace-main"
           style={{
@@ -787,8 +792,8 @@ export const App: React.FC = () => {
             </div>
             <div style={{ fontSize: 12.5, lineHeight: 1.6, color: 'var(--text-secondary)' }}>
               {state.lang === 'zh'
-                ? `点击下方按钮将从 GitHub Releases 下载 agent-trace-viewer v${ensoSetup.version || '0.2.2'}${ensoSetup.assetName ? `（${ensoSetup.assetName}）` : ''}，对照 SHA256SUMS.txt 校验后缓存到插件私有目录（卸载插件时一并删除）。仅监听 127.0.0.1 本地回环端口，只读读取本地 Agent 日志。`
-                : `Click below to download agent-trace-viewer v${ensoSetup.version || '0.2.2'}${ensoSetup.assetName ? ` (${ensoSetup.assetName})` : ''} from GitHub Releases, verify its SHA-256 against SHA256SUMS.txt, and store it in the plugin data directory (removed on uninstall). It binds to 127.0.0.1 only and reads local agent logs read-only.`}
+                ? `点击下方按钮将从 GitHub Releases 下载 agent-trace-viewer v${ensoSetup.version || '0.2.3'}${ensoSetup.assetName ? `（${ensoSetup.assetName}）` : ''}，对照 SHA256SUMS.txt 校验后缓存到插件私有目录（卸载插件时一并删除）。仅监听 127.0.0.1 本地回环端口，只读读取本地 Agent 日志。`
+                : `Click below to download agent-trace-viewer v${ensoSetup.version || '0.2.3'}${ensoSetup.assetName ? ` (${ensoSetup.assetName})` : ''} from GitHub Releases, verify its SHA-256 against SHA256SUMS.txt, and store it in the plugin data directory (removed on uninstall). It binds to 127.0.0.1 only and reads local agent logs read-only.`}
             </div>
             {ensoSetup.error && (
               <div
