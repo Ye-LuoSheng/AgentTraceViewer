@@ -85,7 +85,7 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | 支持（MCP App） |
 | DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
-| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（`enso-plugin/`，[已提交市场 PR #124](https://github.com/J3n5en/enso-plugins/pull/124)） |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`enso-plugins` 官方市场已收录](https://github.com/J3n5en/enso-plugins)） |
 | Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`getpaseo/plugins` 已收录](https://github.com/getpaseo/plugins)） |
 | Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[Orca 插件市场已审核通过](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
@@ -172,7 +172,7 @@ macOS / Linux：
 
   `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
 
-  启用后打开侧栏「Agent Trace」，点击「下载并启动」即可从 GitHub Releases 下载当前平台二进制（限 64 MiB，并使用源码硬编码的各平台 SHA-256 摘要校验，缓存于插件私有目录，卸载时自动清理）。插件主进程每次启动随机生成 32 字节 Bearer Token 代理通信，MCP 默认以 `--read-only` 模式仅暴露 4 个只读工具。市场收录 PR：[J3n5en/enso-plugins#124](https://github.com/J3n5en/enso-plugins/pull/124)。
+  启用后打开侧栏「Agent Trace」，点击「下载并启动」即可从 GitHub Releases 下载当前平台二进制（限 64 MiB，并使用源码硬编码的各平台 SHA-256 摘要校验，缓存于插件私有目录，卸载时自动清理）。插件主进程每次启动随机生成 32 字节 Bearer Token 代理通信，MCP 默认以 `--read-only` 模式仅暴露 4 个只读工具。已收录于 [`J3n5en/enso-plugins`](https://github.com/J3n5en/enso-plugins) 官方市场。
 
 </details>
 

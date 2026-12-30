@@ -85,7 +85,7 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | :--- | :--- | :--- |
 | Antigravity | `~/.gemini/antigravity` | Yes (MCP App) |
 | DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
-| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes (`enso-plugin/`, [PR #124 submitted](https://github.com/J3n5en/enso-plugins/pull/124)) |
+| EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `enso-plugins`](https://github.com/J3n5en/enso-plugins)) |
 | Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `getpaseo/plugins`](https://github.com/getpaseo/plugins)) |
 | Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([approved for Orca community directory](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)) |
 | Codex | `~/.codex` | No, open in browser |
@@ -172,7 +172,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   `https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/main/enso-plugin`
 
-  After enabling, open **Agent Trace** in the sidebar and click **Download & Start** to fetch the matching backend binary (64 MiB cap, verified against hardcoded per-platform SHA-256 digests) into the plugin's private data directory. The host worker proxies all calls using a random 32-byte per-launch Bearer token, and MCP runs with `--read-only` exposing only the 4 read-only tools. Registry PR: [J3n5en/enso-plugins#124](https://github.com/J3n5en/enso-plugins/pull/124).
+  After enabling, open **Agent Trace** in the sidebar and click **Download & Start** to fetch the matching backend binary (64 MiB cap, verified against hardcoded per-platform SHA-256 digests) into the plugin's private data directory. The host worker proxies all calls using a random 32-byte per-launch Bearer token, and MCP runs with `--read-only` exposing only the 4 read-only tools. Listed in the official [`J3n5en/enso-plugins`](https://github.com/J3n5en/enso-plugins) market.
 
 </details>
 
