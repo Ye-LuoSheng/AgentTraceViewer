@@ -4,7 +4,7 @@
   "execution": "trusted-worker",
   "id": "agent-trace-viewer",
   "name": "Agent Trace Viewer",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "description": "Visualize local AI agent execution traces (Claude Code, Codex, DeepSeek DSH, Antigravity) in a sidebar panel with graph, timeline, stats, chat flow, and modified files views.",
   "author": {
     "name": "Ye-LuoSheng",

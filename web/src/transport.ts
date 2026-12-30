@@ -372,12 +372,6 @@ function createOrcaTransport(
     mode: 'orca',
     getHostSetupState: () => req<HostSetupState>('trace.status', {}, 15000),
     installHostBinary: () => req<HostSetupState>('trace.install', { confirmed: true }, 120000),
-    openExternal: async () => {
-      const st = await req<HostSetupState>('trace.status', {}, 10000);
-      if (st?.url && orca.shell?.openExternal) {
-        await orca.shell.openExternal(st.url);
-      }
-    },
     listSessions(params) {
       const qs = new URLSearchParams();
       if (params.source) qs.set('source', params.source);

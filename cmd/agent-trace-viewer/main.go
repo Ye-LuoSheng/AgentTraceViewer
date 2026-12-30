@@ -21,7 +21,7 @@ import (
 	"agent-trace-viewer/internal/webui"
 )
 
-const appVersion = "0.2.3"
+const appVersion = "0.2.4"
 
 func main() {
 	// Never pollute stdout when running as an MCP stdio server.
@@ -78,13 +78,32 @@ func runServe(args []string) error {
 	}
 	defer engine.Close()
 
-	svc := api.NewService(engine, dbPath)
-	handler := api.NewHandler(svc, func() string { return webui.LoadHTML(*htmlPath) })
-
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		return fmt.Errorf("listen %s: %w", *addr, err)
 	}
+
+	var allowedHosts []string
+	if tcpAddr, ok := ln.Addr().(*net.TCPAddr); ok && tcpAddr.IP.IsLoopback() {
+		port := tcpAddr.Port
+		allowedHosts = []string{
+			fmt.Sprintf("127.0.0.1:%d", port),
+			fmt.Sprintf("localhost:%d", port),
+			fmt.Sprintf("[::1]:%d", port),
+		}
+	}
+	authToken := strings.TrimSpace(os.Getenv("AGENT_TRACE_VIEWER_AUTH_TOKEN"))
+
+	svc := api.NewService(engine, dbPath)
+	handler := api.NewHandlerWithOptions(
+		svc,
+		func() string { return webui.LoadHTML(*htmlPath) },
+		api.HandlerOptions{
+			AuthToken:    authToken,
+			AllowedHosts: allowedHosts,
+		},
+	)
+
 	srv := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 10 * time.Second,

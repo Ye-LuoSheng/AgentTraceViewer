@@ -1,16 +1,30 @@
 package api
 
 import (
+	"crypto/subtle"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 )
 
+// HandlerOptions configures optional Host-header validation and bearer token auth.
+type HandlerOptions struct {
+	AuthToken    string
+	AllowedHosts []string
+}
+
 // NewHandler builds the HTTP router exposing REST API, SSE events, and embedded SPA.
 func NewHandler(svc *Service, htmlLoader func() string) http.Handler {
+	return NewHandlerWithOptions(svc, htmlLoader, HandlerOptions{})
+}
+
+// NewHandlerWithOptions builds the HTTP router with optional Host-header validation
+// and constant-time Bearer token authentication on all routes.
+func NewHandlerWithOptions(svc *Service, htmlLoader func() string, opts HandlerOptions) http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
@@ -25,6 +39,10 @@ func NewHandler(svc *Service, htmlLoader func() string) http.Handler {
 
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "status": svc.Status()})
+	})
+
+	mux.HandleFunc("GET /api/status", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, svc.Status())
 	})
 
 	mux.HandleFunc("GET /api/sessions", func(w http.ResponseWriter, r *http.Request) {
@@ -183,7 +201,43 @@ func NewHandler(svc *Service, htmlLoader func() string) http.Handler {
 		}
 	})
 
-	return mux
+	authToken := strings.TrimSpace(opts.AuthToken)
+	var allowedHosts map[string]bool
+	if len(opts.AllowedHosts) > 0 {
+		allowedHosts = make(map[string]bool, len(opts.AllowedHosts))
+		for _, h := range opts.AllowedHosts {
+			h = strings.ToLower(strings.TrimSpace(h))
+			if h != "" {
+				allowedHosts[h] = true
+			}
+		}
+	}
+
+	if authToken == "" && len(allowedHosts) == 0 {
+		return mux
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(allowedHosts) > 0 {
+			reqHost := strings.ToLower(strings.TrimSpace(r.Host))
+			if !allowedHosts[reqHost] {
+				writeJSON(w, http.StatusForbidden, map[string]string{"error": "forbidden host header"})
+				return
+			}
+		}
+		if authToken != "" {
+			got := ""
+			if hdr := strings.TrimSpace(r.Header.Get("Authorization")); len(hdr) > 7 && strings.EqualFold(hdr[:7], "Bearer ") {
+				got = strings.TrimSpace(hdr[7:])
+			}
+			if subtle.ConstantTimeCompare([]byte(got), []byte(authToken)) != 1 {
+				w.Header().Set("WWW-Authenticate", "Bearer")
+				writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+				return
+			}
+		}
+		mux.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {

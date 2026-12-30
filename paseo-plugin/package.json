@@ -1,6 +1,6 @@
 {
   "name": "@ye-luosheng/paseo-agent-trace-viewer",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "description": "Local AI agent trace viewer with graph, timeline, stats, chat flow, and modified files views for Claude Code, Codex, DeepSeek DSH, and Antigravity logs",
   "license": "MIT",
