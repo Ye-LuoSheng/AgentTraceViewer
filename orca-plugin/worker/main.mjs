@@ -1,32 +1,33 @@
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { createHash, randomBytes } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { chmod, mkdir, rename, unlink, writeFile } from 'node:fs/promises';
 import net from 'node:net';
 import { homedir } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const EXE_NAME = process.platform === 'win32' ? 'agent-trace-viewer.exe' : 'agent-trace-viewer';
-const PKG_VERSION = (() => {
-  try {
-    const manifest = JSON.parse(readFileSync(join(ROOT, 'orca-plugin.json'), 'utf8'));
-    return typeof manifest.version === 'string' && manifest.version.trim()
-      ? manifest.version.trim()
-      : '0.2.3';
-  } catch {
-    return '0.2.3';
-  }
-})();
-const RELEASE_BASE_URL = (
-  process.env.AGENT_TRACE_VIEWER_RELEASE_BASE ||
-  'https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/download'
-).replace(/\/+$/, '');
+const PKG_VERSION = '0.2.4';
+const RELEASE_BASE_URL = 'https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/download';
+const PINNED_SHA256 = Object.freeze({
+  'agent-trace-viewer-windows-amd64.exe':
+    '5cd60d839a68de682955eed721ff60f8ff0a44881d1f6839d9c3ebb92451ec44',
+  'agent-trace-viewer-darwin-arm64':
+    'f63e707bcef9e106d1c6f6757292d64ba752b048b52b6714aff708b1ba4d87e0',
+  'agent-trace-viewer-darwin-amd64':
+    '4f529333acb60cc473b31e8397dbbb74aa2c25894b05aa78afc510cb5fa0df56',
+  'agent-trace-viewer-linux-amd64':
+    '9cfbaa5e1852edef6eaa3301fe918e627c0f76a469425505760ac4ce90c112ab',
+  'agent-trace-viewer-linux-arm64':
+    '6c638db6a91bcde92a5d708c43cee2e6b425b1261aa572dd2e2a625e0754212f',
+});
 const MAX_IPC_BYTES = 900 * 1024;
 
 let child = null;
 let serverUrl = null;
+let serverToken = null;
 let starting = null;
 let lastError = null;
 let disposed = false;
@@ -66,18 +67,6 @@ function resolveBinaryPath() {
   return candidates.find((p) => existsSync(p)) ?? null;
 }
 
-function parseSha256Sums(text, assetName) {
-  for (const line of text.split(/\r?\n/)) {
-    const match = line.trim().match(/^([a-fA-F0-9]{64})\s+\*?(.+)$/);
-    if (!match) continue;
-    const rawFile = match[2].trim();
-    if (rawFile === assetName || basename(rawFile) === assetName) {
-      return match[1].toLowerCase();
-    }
-  }
-  return null;
-}
-
 async function downloadReleaseBinary() {
   const assetName = resolveReleaseAssetName();
   if (!assetName) {
@@ -85,18 +74,12 @@ async function downloadReleaseBinary() {
       `Unsupported platform ${process.platform}/${process.arch} for prebuilt binary. Build from source and set AGENT_TRACE_VIEWER_BIN.`,
     );
   }
-  const tagBase = `${RELEASE_BASE_URL}/v${PKG_VERSION}`;
-  const sumsUrl = `${tagBase}/SHA256SUMS.txt`;
-  const sumsRes = await fetch(sumsUrl, { signal: AbortSignal.timeout(15000) });
-  if (!sumsRes.ok) {
-    throw new Error(`Failed to fetch checksums (HTTP ${sumsRes.status}) from ${sumsUrl}`);
-  }
-  const expectedHash = parseSha256Sums(await sumsRes.text(), assetName);
+  const expectedHash = PINNED_SHA256[assetName];
   if (!expectedHash) {
-    throw new Error(`Checksum for ${assetName} not found in ${sumsUrl}`);
+    throw new Error(`No pinned SHA-256 digest configured for ${assetName} (v${PKG_VERSION}).`);
   }
 
-  const assetUrl = `${tagBase}/${assetName}`;
+  const assetUrl = `${RELEASE_BASE_URL}/v${PKG_VERSION}/${assetName}`;
   const binRes = await fetch(assetUrl, { signal: AbortSignal.timeout(100000) });
   if (!binRes.ok) {
     throw new Error(`Failed to download ${assetName} (HTTP ${binRes.status}) from ${assetUrl}`);
@@ -139,11 +122,14 @@ function allocateFreePort() {
   });
 }
 
-async function waitForHealth(baseUrl, timeoutMs = 8000) {
+async function waitForHealth(baseUrl, token, timeoutMs = 8000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(1500) });
+      const res = await fetch(`${baseUrl}/api/health`, {
+        headers: { authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(1500),
+      });
       if (res.ok) return true;
     } catch {
       // Wait for loopback listener
@@ -157,6 +143,7 @@ function stopServer() {
   const proc = child;
   child = null;
   serverUrl = null;
+  serverToken = null;
   if (proc && !proc.killed && proc.exitCode === null) {
     try {
       proc.kill();
@@ -182,8 +169,8 @@ async function ensureServer() {
   if (disposed) {
     return setupPayload({ error: 'plugin disposed' });
   }
-  if (child && serverUrl && child.exitCode === null && !child.killed) {
-    return setupPayload({ ready: true, installed: true, url: serverUrl, error: null });
+  if (child && serverUrl && serverToken && child.exitCode === null && !child.killed) {
+    return setupPayload({ ready: true, installed: true, url: null, error: null });
   }
   if (starting) return starting;
 
@@ -204,6 +191,7 @@ async function ensureServer() {
 
     const addr = `127.0.0.1:${port}`;
     const baseUrl = `http://${addr}`;
+    const token = randomBytes(32).toString('hex');
     const dbDir = join(pluginDataRoot(), 'data');
     await mkdir(dbDir, { recursive: true });
 
@@ -211,6 +199,7 @@ async function ensureServer() {
     const proc = spawn(binPath, ['serve', '--addr', addr, '--data-dir', dbDir], {
       stdio: ['ignore', 'ignore', 'pipe'],
       windowsHide: true,
+      env: { ...process.env, AGENT_TRACE_VIEWER_AUTH_TOKEN: token },
     });
     proc.stderr?.on('data', (chunk) => {
       stderrBuf += chunk.toString('utf8');
@@ -223,6 +212,7 @@ async function ensureServer() {
       if (child === proc) {
         child = null;
         serverUrl = null;
+        serverToken = null;
       }
       if (!disposed && code !== 0 && code !== null) {
         lastError = stderrBuf.trim() || `process exited with code ${code}`;
@@ -231,15 +221,16 @@ async function ensureServer() {
 
     child = proc;
     serverUrl = baseUrl;
+    serverToken = token;
     lastError = null;
 
-    const ok = await waitForHealth(baseUrl, 8000);
+    const ok = await waitForHealth(baseUrl, token, 8000);
     if (!ok) {
       lastError = stderrBuf.trim() || `Timed out waiting for ${baseUrl}/api/health`;
       stopServer();
       return setupPayload({ ready: false, installed: true, url: null, error: lastError });
     }
-    return setupPayload({ ready: true, installed: true, url: baseUrl, error: null });
+    return setupPayload({ ready: true, installed: true, url: null, error: null });
   })().finally(() => {
     starting = null;
   });
@@ -315,18 +306,20 @@ export default async function activate(orca) {
       throw Object.assign(new Error('Unsupported HTTP method'), { code: 'invalid_params' });
     }
     const st = await ensureServer();
-    if (!st.ready || !st.url) {
+    if (!st.ready || !serverUrl || !serverToken) {
       throw Object.assign(new Error(st.error || 'Backend is not installed or running'), {
         code: 'unavailable',
       });
     }
+    const headers = { authorization: `Bearer ${serverToken}` };
+    if (method === 'POST') headers['content-type'] = 'application/json';
     const init = {
       method,
-      headers: method === 'POST' ? { 'content-type': 'application/json' } : undefined,
+      headers,
       body: method === 'POST' ? JSON.stringify(params?.body ?? {}) : undefined,
       signal: AbortSignal.timeout(25000),
     };
-    const res = await fetch(`${st.url}${path}`, init);
+    const res = await fetch(`${serverUrl}${path}`, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw Object.assign(new Error(data?.error || `HTTP ${res.status}`), {

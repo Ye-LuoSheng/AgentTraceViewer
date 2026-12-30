@@ -12,9 +12,9 @@ Inspect local execution traces from **Claude Code**, **Codex**, **DeepSeek DSH**
 
 ## How it works
 
-The plugin ships a self-contained single-file HTML panel (`panel.html`) and a lightweight Node worker (`worker/main.mjs`) that manages the local `agent-trace-viewer` Go backend bound strictly to `127.0.0.1` on an ephemeral free port.
+The plugin ships a self-contained single-file HTML panel (`panel.html`, built from [`Ye-LuoSheng/AgentTraceViewer@v0.2.4`](https://github.com/Ye-LuoSheng/AgentTraceViewer/tree/v0.2.4/web) `web/`) and a lightweight Node worker (`worker/main.mjs`) that manages the local `agent-trace-viewer` Go backend bound strictly to `127.0.0.1` on an ephemeral free port.
 
-No binary is bundled inside this repository, and nothing is downloaded on plugin activation. When you open the panel for the first time and click **Download & Start**, the worker downloads the matching release binary from `Ye-LuoSheng/AgentTraceViewer` (`v0.2.3`), verifies its SHA-256 against `SHA256SUMS.txt`, and caches it under the plugin data directory (`ORCA_PLUGIN_DATA`, or `~/.cache/orca-agent-trace-viewer/`).
+No binary is bundled inside this repository, and nothing is downloaded on plugin activation. When you open the panel for the first time and click **Download & Start**, the worker downloads the matching release binary from `https://github.com/Ye-LuoSheng/AgentTraceViewer/releases/download/v0.2.4/`, verifies its SHA-256 against the digests hardcoded in `worker/main.mjs` (`PINNED_SHA256`, no remote checksum fetch or base-URL override), and caches it under the plugin data directory (`ORCA_PLUGIN_DATA`, or `~/.cache/orca-agent-trace-viewer/`).
 
 ### Supported platforms
 
@@ -27,12 +27,12 @@ No binary is bundled inside this repository, and nothing is downloaded on plugin
 ### Environment variables
 
 - `AGENT_TRACE_VIEWER_BIN`: path to a prebuilt/custom `agent-trace-viewer` binary (skips download).
-- `AGENT_TRACE_VIEWER_RELEASE_BASE`: override the GitHub Releases download base URL.
 
 ## Privacy & security
 
 - Source session logs are opened read-only and never modified.
 - Common API keys, tokens, private keys, and passwords are redacted before indexing into the local SQLite database.
+- Each worker launch generates a random 32-byte bearer token passed to the backend via `AGENT_TRACE_VIEWER_AUTH_TOKEN` (not CLI flags). All routes require this token (constant-time comparison) and strict `Host` header validation (`127.0.0.1:<port>`, `localhost:<port>`, `[::1]:<port>`). The raw loopback URL is never exposed to the panel UI.
 - The backend listens only on `127.0.0.1` and uploads no data or telemetry.
 
 ## License
