@@ -23,6 +23,9 @@
   <a href="https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/">
     <img alt="awesome · DSH plugin" src="https://awesome-dsh-plugin.com/badge.svg" />
   </a>
+  <a href="https://m8ven.ai/mcp/ye-luosheng/agenttraceviewer?s=readme">
+    <img alt="M8ven Verified" src="https://m8ven.ai/badge/mcp/ye-luosheng/agenttraceviewer?variant=verified" />
+  </a>
   <a href="https://github.com/Ye-LuoSheng/AgentTraceViewer/stargazers">
     <img alt="GitHub Stars" src="https://img.shields.io/github/stars/Ye-LuoSheng/AgentTraceViewer?style=flat-square&color=f59e0b" />
   </a>
