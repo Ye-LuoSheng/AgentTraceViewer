@@ -1,7 +1,7 @@
 {
   "name": "dsh-agent-trace-viewer",
   "version": "0.2.5",
-  "description": "DeepSeek Harness sidebar plugin for Agent Trace Viewer: visualize local DSH, Antigravity, and Codex execution traces as an interactive graph, waterfall timeline, stats dashboard, chat flow, and modified files view.",
+  "description": "DeepSeek Harness sidebar plugin for Agent Trace Viewer: visualize local DSH, Antigravity, Codex, and Claude Code execution traces as an interactive graph, waterfall timeline, stats dashboard, chat flow, and modified files view.",
   "repository": {
     "type": "git",
     "url": "https://github.com/Ye-LuoSheng/AgentTraceViewer.git",
@@ -48,6 +48,7 @@
     "deepseek-harness",
     "cordis",
     "agent-trace",
+    "claude-code",
     "visualization"
   ],
   "license": "MIT"

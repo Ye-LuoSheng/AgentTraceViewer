@@ -4,7 +4,7 @@
 
 DeepSeek Harness (DSH) sidebar plugin for [Agent Trace Viewer](https://github.com/Ye-LuoSheng/AgentTraceViewer).
 
-Visualize local DSH, Antigravity, and Codex execution traces inside DSH with five views:
+Visualize local DSH, Antigravity, Codex, and Claude Code execution traces inside DSH with five views:
 
 - **Graph**: interactive multi-level call tree (root session, turns, tool steps, subagents) with zoom-adaptive cards, minimap, search/filters, and live data-flow animations.
 - **Timeline**: waterfall chart showing step durations and parallel execution.
