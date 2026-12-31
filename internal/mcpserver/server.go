@@ -215,6 +215,15 @@ func (s *Server) handleRequest(req rpcRequest) {
 	}
 }
 
+func toolAnnotations(readOnly, destructive, idempotent, openWorld bool) map[string]any {
+	return map[string]any{
+		"readOnlyHint":    readOnly,
+		"destructiveHint": destructive,
+		"idempotentHint":  idempotent,
+		"openWorldHint":   openWorld,
+	}
+}
+
 func toolDefinitions() []map[string]any {
 	appOnly := map[string]any{
 		"ui": map[string]any{"visibility": []string{"app"}},
@@ -224,6 +233,7 @@ func toolDefinitions() []map[string]any {
 			"name":        "open_trace_viewer",
 			"title":       "Agent Trace Viewer",
 			"description": "Open the interactive Agent Trace Viewer to inspect multi-level execution trees for local Antigravity, DeepSeek DSH, Codex, and Claude Code sessions.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -246,6 +256,7 @@ func toolDefinitions() []map[string]any {
 			"name":        "list_agent_sessions",
 			"title":       "List Agent Sessions",
 			"description": "List locally collected AI agent sessions (Antigravity, DeepSeek DSH, Codex, Claude Code) with status, turn count, step count, and subagent count.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -259,6 +270,7 @@ func toolDefinitions() []map[string]any {
 			"name":        "get_failed_steps",
 			"title":       "Get Failed Steps",
 			"description": "Inspect failed tool or command steps in an agent session (defaults to the active or latest session).",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -271,6 +283,7 @@ func toolDefinitions() []map[string]any {
 			"name":        "get_slowest_steps",
 			"title":       "Get Slowest Steps",
 			"description": "List the slowest tool or command steps in an agent session or specific turn.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -284,6 +297,7 @@ func toolDefinitions() []map[string]any {
 			"name":        "get_modified_files",
 			"title":       "Get Modified Files",
 			"description": "Aggregate files written/edited/deleted (and optionally read) during an agent session.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -295,12 +309,14 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "app_status",
 			"description": "App-only: lightweight sync revision and running session count for polling.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 			"_meta":       appOnly,
 		},
 		{
 			"name":        "app_list_sessions",
 			"description": "App-only: list synced sessions for the Agent Trace Viewer UI.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -314,6 +330,7 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "app_get_graph",
 			"description": "App-only: build and lay out the multi-level execution graph for a session.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -331,18 +348,21 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "app_refresh_sync",
 			"description": "App-only: trigger an immediate background incremental sync pass.",
+			"annotations": toolAnnotations(false, false, true, false),
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 			"_meta":       appOnly,
 		},
 		{
 			"name":        "app_discover_conversations",
 			"description": "App-only: discover local conversations available for selective sync.",
+			"annotations": toolAnnotations(true, false, true, false),
 			"inputSchema": map[string]any{"type": "object", "properties": map[string]any{}},
 			"_meta":       appOnly,
 		},
 		{
 			"name":        "app_apply_selective_sync",
 			"description": "App-only: apply selective conversation synchronization.",
+			"annotations": toolAnnotations(false, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -356,6 +376,7 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "app_delete_session",
 			"description": "App-only: remove a session from agent-graph.db without deleting source files.",
+			"annotations": toolAnnotations(false, true, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -368,6 +389,7 @@ func toolDefinitions() []map[string]any {
 		{
 			"name":        "app_set_sync_all",
 			"description": "App-only: toggle syncing all local agent runtimes vs host-only mode.",
+			"annotations": toolAnnotations(false, false, true, false),
 			"inputSchema": map[string]any{
 				"type": "object",
 				"properties": map[string]any{
