@@ -90,7 +90,7 @@ In addition to the four views below, the top bar includes a Files view grouping 
 | DeepSeek DSH | `~/.dsh` | Yes ([listed on awesome-dsh-plugin](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)) |
 | EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `enso-plugins`](https://github.com/J3n5en/enso-plugins)) |
 | Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `getpaseo/plugins`](https://github.com/getpaseo/plugins)) |
-| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([approved for Orca community directory](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)) |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | Yes ([listed in `orca-community-plugins`](https://github.com/stablyai/orca-community-plugins)) |
 | Codex | `~/.codex` | No, open in browser |
 | Claude Code | `~/.claude/projects` | No, view in browser / Antigravity / DSH / Paseo / Orca / EnsoCode |
 
@@ -199,7 +199,7 @@ Pushing a `v*` tag triggers GitHub Actions to build Windows, macOS, and Linux bi
 
   <br />
 
-  Standalone plugin repository: [`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer) (approved for the Orca community plugin directory with pinned per-platform SHA-256 verification and per-session Bearer token authentication).
+  Listed in the official Orca community plugin directory [`stablyai/orca-community-plugins`](https://github.com/stablyai/orca-community-plugins) (plugin ID: `ye-luosheng.agent-trace-viewer`) — search **Agent Trace Viewer** in the Orca plugin market to install. Standalone plugin repository: [`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer) (pinned per-platform SHA-256 verification and per-session Bearer token authentication).
 
 </details>
 

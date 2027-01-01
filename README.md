@@ -90,7 +90,7 @@ Agent 一次任务经常跑几十上百步，聊天窗口里很难看清它到�
 | DeepSeek DSH | `~/.dsh` | 支持（[awesome-dsh-plugin 已收录](https://awesome-dsh-plugin.com/p/Ye-LuoSheng/AgentTraceViewer--dsh-plugin/)） |
 | EnsoCode | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`enso-plugins` 官方市场已收录](https://github.com/J3n5en/enso-plugins)） |
 | Paseo | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`getpaseo/plugins` 已收录](https://github.com/getpaseo/plugins)） |
-| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[Orca 插件市场已审核通过](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)） |
+| Orca | `~/.claude` / `~/.codex` / `~/.dsh` / `~/.gemini/antigravity` | 支持（[`orca-community-plugins` 官方市场已收录](https://github.com/stablyai/orca-community-plugins)） |
 | Codex | `~/.codex` | 不支持，可用浏览器打开 |
 | Claude Code | `~/.claude/projects` | 不支持，可用浏览器 / Antigravity / DSH / Paseo / Orca / EnsoCode 打开 |
 
@@ -199,7 +199,7 @@ macOS / Linux：
 
   <br />
 
-  独立插件仓库：[`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)（已通过 Orca 社区插件目录审核，内置各平台固定 SHA-256 摘要校验与每会话随机 Bearer Token 鉴权），可在 Orca 插件市场搜索安装，或添加该仓库源安装。
+  已正式收录于 Orca 官方社区插件目录 [`stablyai/orca-community-plugins`](https://github.com/stablyai/orca-community-plugins)（插件 ID：`ye-luosheng.agent-trace-viewer`），可在 Orca 插件市场直接搜索 **Agent Trace Viewer** 安装。独立插件仓库：[`Ye-LuoSheng/orca-agent-trace-viewer`](https://github.com/Ye-LuoSheng/orca-agent-trace-viewer)（内置各平台固定 SHA-256 摘要校验与每会话随机 Bearer Token 鉴权）。
 
 </details>
 
